@@ -272,38 +272,6 @@ describe('syncAutomaticContributionEvents', () => {
     ]);
   });
 
-  it('does not duplicate a recorded contribution whose id format has changed', () => {
-    const eventDate = new Date(2024, 0, 12, 12).toISOString();
-    const data: AppData = {
-      goals: [
-        createGoal({
-          id: 'goal-week',
-          isRecurring: true,
-          recurringState: 'week',
-          autoContributionAmount: 75,
-          createdAt: new Date(2024, 0, 8, 9).toISOString(),
-          updatedAt: new Date(2024, 0, 8, 9).toISOString(),
-        }),
-      ],
-      progressEvents: [
-        createProgressEvent({
-          id: 'auto-goal-week-week-2024-01-06',
-          goalId: 'goal-week',
-          amount: 75,
-          eventDate,
-          source: 'automatic',
-        }),
-      ],
-      settings: baseSettings,
-    };
-
-    const next = syncAutomaticContributionEvents(data, new Date(2024, 0, 13, 12));
-
-    expect(next.progressEvents.map((event) => event.id)).toEqual([
-      'auto-goal-week-week-2024-01-06',
-    ]);
-  });
-
   it('does not record a contribution before its scheduled date', () => {
     const data: AppData = {
       goals: [
@@ -317,16 +285,7 @@ describe('syncAutomaticContributionEvents', () => {
           updatedAt: new Date(2024, 0, 2, 9).toISOString(),
         }),
       ],
-      progressEvents: [
-        // Written by an older version that counted the month's contribution early.
-        createProgressEvent({
-          id: 'auto-goal-1-month-2024-02',
-          goalId: 'goal-1',
-          amount: 100,
-          eventDate: new Date(2024, 1, 28, 12).toISOString(),
-          source: 'automatic',
-        }),
-      ],
+      progressEvents: [],
       settings: baseSettings,
     };
 

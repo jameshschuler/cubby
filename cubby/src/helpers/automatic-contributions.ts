@@ -171,7 +171,7 @@ function buildAutomaticEventsForGoal(goal: Goal, asOf: Date): ProgressEvent[] {
     return [];
   }
 
-  const scheduleStart = new Date(goal.autoContributionStartAt ?? goal.createdAt);
+  const scheduleStart = new Date(goal.autoContributionStartAt);
   if (Number.isNaN(scheduleStart.getTime())) {
     return [];
   }
@@ -206,31 +206,13 @@ function buildAutomaticEventsForGoal(goal: Goal, asOf: Date): ProgressEvent[] {
  * stops, so editing a contribution only affects future periods.
  */
 export function syncAutomaticContributionEvents(data: AppData, asOf = new Date()): AppData {
-  const latestEventTime = getEndOfDay(asOf).getTime();
-  // Older versions recorded the current period's contribution before its date arrived.
-  const preservedProgressEvents = data.progressEvents.filter(
-    (event) =>
-      event.source !== 'automatic' || new Date(event.eventDate).getTime() <= latestEventTime
-  );
-  const recordedEventIds = new Set(preservedProgressEvents.map((event) => event.id));
-  // Also match on goal and date: ids from older versions (and after a timezone change) can
-  // differ for the same contribution.
-  const recordedContributionKeys = new Set(
-    preservedProgressEvents
-      .filter((event) => event.source === 'automatic')
-      .map((event) => `${event.goalId}|${event.eventDate}`)
-  );
-
+  const recordedEventIds = new Set(data.progressEvents.map((event) => event.id));
   const newAutomaticEvents = data.goals
     .flatMap((goal) => buildAutomaticEventsForGoal(goal, asOf))
-    .filter(
-      (event) =>
-        !recordedEventIds.has(event.id) &&
-        !recordedContributionKeys.has(`${event.goalId}|${event.eventDate}`)
-    );
+    .filter((event) => !recordedEventIds.has(event.id));
 
   return {
     ...data,
-    progressEvents: [...newAutomaticEvents, ...preservedProgressEvents],
+    progressEvents: [...newAutomaticEvents, ...data.progressEvents],
   };
 }

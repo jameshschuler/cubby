@@ -94,16 +94,6 @@ describe('loadAppData', () => {
     await expect(loadAppData()).resolves.toEqual(defaultData);
   });
 
-  it('drops an invalid contribution schedule start so the goal falls back to createdAt', async () => {
-    asyncStorageMock.getItem.mockResolvedValueOnce(
-      JSON.stringify({ goals: [{ id: 'goal-1', autoContributionStartAt: 'garbage' }] })
-    );
-
-    const data = await loadAppData();
-
-    expect(data.goals[0].autoContributionStartAt).toBeUndefined();
-  });
-
   it('serializes app data when saving', async () => {
     await saveAppData(defaultData);
 

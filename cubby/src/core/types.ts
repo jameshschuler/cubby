@@ -41,7 +41,7 @@ export interface Goal {
   autoContributionAmount?: number;
   autoContributionAnchor?: string;
   /** When the current contribution schedule took effect; automatic events are only generated from here on. */
-  autoContributionStartAt?: string;
+  autoContributionStartAt: string;
   createdAt: string;
   updatedAt: string;
 }

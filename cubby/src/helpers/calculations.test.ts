@@ -18,6 +18,7 @@ function createGoal(overrides: Partial<Goal> = {}): Goal {
     isRecurring: true,
     recurringState: 'month',
     targetAmount: 1000,
+    autoContributionStartAt: '2024-01-01T00:00:00.000Z',
     createdAt: '2024-01-01T00:00:00.000Z',
     updatedAt: '2024-01-01T00:00:00.000Z',
     ...overrides,

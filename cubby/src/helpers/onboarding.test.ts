@@ -37,6 +37,7 @@ describe('shouldShowOnboarding', () => {
             isRecurring: true,
             recurringState: 'month',
             targetAmount: 100,
+            autoContributionStartAt: '2024-01-01',
             createdAt: '2024-01-01',
             updatedAt: '2024-01-01',
           },

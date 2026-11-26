@@ -242,17 +242,15 @@ describe('AppDataProvider', () => {
   });
 
   it('deletes leftover export files when resetting', async () => {
-    mockDirectoryFiles['document/'] = ['cubby-export-2026-08-01.json', 'other.json'];
-    mockDirectoryFiles['cache/'] = ['cubby-export-2026-09-01.json'];
+    mockDirectoryFiles['cache/'] = ['cubby-export-2026-09-01.json', 'other.json'];
     const { contextRef } = await renderWithAppData();
 
     await act(async () => {
       await contextRef.current!.resetAppData();
     });
 
-    expect(mockFileDelete.mock.calls.map(([uri]) => uri).sort()).toEqual([
+    expect(mockFileDelete.mock.calls.map(([uri]) => uri)).toEqual([
       'cache/cubby-export-2026-09-01.json',
-      'document/cubby-export-2026-08-01.json',
     ]);
   });
 

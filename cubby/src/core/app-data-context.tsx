@@ -3,10 +3,7 @@ import { Alert, AppState, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import {
-  parseAutoContributionAnchor,
-  syncAutomaticContributionEvents,
-} from '../helpers/automatic-contributions';
+import { syncAutomaticContributionEvents } from '../helpers/automatic-contributions';
 import { getEntryDateForView, isInView } from '../helpers/calculations';
 import { deleteGoalState } from '../helpers/deleteGoalState';
 import {
@@ -105,24 +102,18 @@ function hasContributionScheduleChanged(
     goal.isRecurring !== isRecurring ||
     goal.recurringState !== recurringState ||
     goal.autoContributionAmount !== autoContributionAmount ||
-    // Older goals may have no stored anchor, which means the default for their frequency.
-    parseAutoContributionAnchor(goal.recurringState, goal.autoContributionAnchor)
-      .normalizedValue !==
-      parseAutoContributionAnchor(recurringState, autoContributionAnchor).normalizedValue
+    goal.autoContributionAnchor !== autoContributionAnchor
   );
 }
 
 function deleteExportFiles() {
-  // Earlier versions wrote exports to the document directory and never removed them.
-  for (const directory of [Paths.cache, Paths.document]) {
-    if (!directory.exists) {
-      continue;
-    }
+  if (!Paths.cache.exists) {
+    return;
+  }
 
-    for (const entry of directory.list()) {
-      if (entry instanceof File && entry.name.startsWith(EXPORT_FILE_PREFIX)) {
-        entry.delete();
-      }
+  for (const entry of Paths.cache.list()) {
+    if (entry instanceof File && entry.name.startsWith(EXPORT_FILE_PREFIX)) {
+      entry.delete();
     }
   }
 }

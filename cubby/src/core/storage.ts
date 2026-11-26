@@ -56,10 +56,7 @@ function normalizeGoal(goal: Partial<Goal>): Goal {
         ? goal.autoContributionAmount
         : undefined,
     autoContributionAnchor: goal.autoContributionAnchor?.trim() || undefined,
-    autoContributionStartAt:
-      goal.autoContributionStartAt && !Number.isNaN(Date.parse(goal.autoContributionStartAt))
-        ? goal.autoContributionStartAt
-        : undefined,
+    autoContributionStartAt: goal.autoContributionStartAt ?? goal.createdAt ?? now,
     createdAt: goal.createdAt ?? now,
     updatedAt: goal.updatedAt ?? now,
   };

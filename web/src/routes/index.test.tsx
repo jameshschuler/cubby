@@ -1,0 +1,100 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import type { GoalInput } from '@/lib/app-data-updates';
+import { getViewLabel, shiftAnchorDate } from '@/lib/calculations';
+import { repository } from '@/lib/repository';
+import { renderApp } from '@/test/render-app';
+
+const monthlyGoal: GoalInput = {
+  name: 'Emergency fund',
+  nickname: '',
+  origin: 'salary',
+  accountType: 'hysa',
+  targetAmount: 1000,
+  isRecurring: true,
+  recurringState: 'month',
+};
+
+describe('Home', () => {
+  beforeEach(async () => {
+    await repository.reset();
+  });
+
+  it('welcomes a new user and links to goal creation and settings', async () => {
+    renderApp('/');
+
+    expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create first goal' })).toHaveAttribute(
+      'href',
+      '/add-goal'
+    );
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  it('shows the goals for the selected view and remembers the view', async () => {
+    await repository.addGoal(monthlyGoal);
+    renderApp('/');
+
+    const goals = await screen.findByRole('list');
+    expect(within(goals).getByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
+    expect(within(goals).getByText('0% complete')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Yearly' }));
+
+    expect(await screen.findByText('No yearly goals yet')).toBeInTheDocument();
+    await vi.waitFor(async () => {
+      expect((await repository.load()).settings.defaultView).toBe('year');
+    });
+  });
+
+  it('moves between periods', async () => {
+    await repository.addGoal(monthlyGoal);
+    renderApp('/');
+    const today = new Date();
+
+    expect(
+      await screen.findByRole('heading', { name: getViewLabel('month', today) })
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+
+    expect(
+      screen.getByRole('heading', {
+        name: getViewLabel('month', shiftAnchorDate('month', today, -1)),
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('updates a contribution for the period', async () => {
+    await repository.addGoal(monthlyGoal);
+    renderApp('/');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Update contribution for Emergency fund' })
+    );
+    const amount = await screen.findByLabelText('Amount');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '250');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(screen.getByRole('list')).getByText('25% complete')).toBeInTheDocument();
+  });
+
+  it.each(['-5', '', '1e309'])('rejects the amount "%s" without saving', async (input) => {
+    await repository.addGoal(monthlyGoal);
+    renderApp('/');
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Update contribution for Emergency fund' })
+    );
+    const amount = await screen.findByLabelText('Amount');
+    await userEvent.clear(amount);
+    await userEvent.paste(input);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter an amount of 0 or more.')).toBeInTheDocument();
+    expect((await repository.load()).progressEvents).toEqual([]);
+  });
+});

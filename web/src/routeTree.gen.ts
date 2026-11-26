@@ -11,10 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AchievementsRouteImport } from './routes/achievements'
-import { Route as AddGoalRouteImport } from './routes/add-goal'
-import { Route as GoalsRouteImport } from './routes/goals'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as StatsRouteImport } from './routes/stats'
+import { Route as GoalsIndexRouteImport } from './routes/goals/index'
+import { Route as GoalsGoalIdRouteImport } from './routes/goals/$goalId'
+import { Route as GoalsNewRouteImport } from './routes/goals/new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -24,16 +25,6 @@ const IndexRoute = IndexRouteImport.update({
 const AchievementsRoute = AchievementsRouteImport.update({
   id: '/achievements',
   path: '/achievements',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AddGoalRoute = AddGoalRouteImport.update({
-  id: '/add-goal',
-  path: '/add-goal',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const GoalsRoute = GoalsRouteImport.update({
-  id: '/goals',
-  path: '/goals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -46,55 +37,88 @@ const StatsRoute = StatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoalsIndexRoute = GoalsIndexRouteImport.update({
+  id: '/goals/',
+  path: '/goals/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GoalsGoalIdRoute = GoalsGoalIdRouteImport.update({
+  id: '/goals/$goalId',
+  path: '/goals/$goalId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GoalsNewRoute = GoalsNewRouteImport.update({
+  id: '/goals/new',
+  path: '/goals/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/add-goal': typeof AddGoalRoute
-  '/goals': typeof GoalsRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/goals/$goalId': typeof GoalsGoalIdRoute
+  '/goals/new': typeof GoalsNewRoute
+  '/goals/': typeof GoalsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/add-goal': typeof AddGoalRoute
-  '/goals': typeof GoalsRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/goals/$goalId': typeof GoalsGoalIdRoute
+  '/goals/new': typeof GoalsNewRoute
+  '/goals': typeof GoalsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/achievements': typeof AchievementsRoute
-  '/add-goal': typeof AddGoalRoute
-  '/goals': typeof GoalsRoute
   '/settings': typeof SettingsRoute
   '/stats': typeof StatsRoute
+  '/goals/$goalId': typeof GoalsGoalIdRoute
+  '/goals/new': typeof GoalsNewRoute
+  '/goals/': typeof GoalsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/achievements' | '/add-goal' | '/goals' | '/settings' | '/stats'
+    | '/'
+    | '/achievements'
+    | '/settings'
+    | '/stats'
+    | '/goals/$goalId'
+    | '/goals/new'
+    | '/goals/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/achievements' | '/add-goal' | '/goals' | '/settings' | '/stats'
+  to:
+    | '/'
+    | '/achievements'
+    | '/settings'
+    | '/stats'
+    | '/goals/$goalId'
+    | '/goals/new'
+    | '/goals'
   id:
     | '__root__'
     | '/'
     | '/achievements'
-    | '/add-goal'
-    | '/goals'
     | '/settings'
     | '/stats'
+    | '/goals/$goalId'
+    | '/goals/new'
+    | '/goals/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AchievementsRoute: typeof AchievementsRoute
-  AddGoalRoute: typeof AddGoalRoute
-  GoalsRoute: typeof GoalsRoute
   SettingsRoute: typeof SettingsRoute
   StatsRoute: typeof StatsRoute
+  GoalsGoalIdRoute: typeof GoalsGoalIdRoute
+  GoalsNewRoute: typeof GoalsNewRoute
+  GoalsIndexRoute: typeof GoalsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -113,20 +137,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AchievementsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/add-goal': {
-      id: '/add-goal'
-      path: '/add-goal'
-      fullPath: '/add-goal'
-      preLoaderRoute: typeof AddGoalRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/goals': {
-      id: '/goals'
-      path: '/goals'
-      fullPath: '/goals'
-      preLoaderRoute: typeof GoalsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -141,16 +151,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/goals/': {
+      id: '/goals/'
+      path: '/goals'
+      fullPath: '/goals/'
+      preLoaderRoute: typeof GoalsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/goals/$goalId': {
+      id: '/goals/$goalId'
+      path: '/goals/$goalId'
+      fullPath: '/goals/$goalId'
+      preLoaderRoute: typeof GoalsGoalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/goals/new': {
+      id: '/goals/new'
+      path: '/goals/new'
+      fullPath: '/goals/new'
+      preLoaderRoute: typeof GoalsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AchievementsRoute: AchievementsRoute,
-  AddGoalRoute: AddGoalRoute,
-  GoalsRoute: GoalsRoute,
   SettingsRoute: SettingsRoute,
   StatsRoute: StatsRoute,
+  GoalsGoalIdRoute: GoalsGoalIdRoute,
+  GoalsNewRoute: GoalsNewRoute,
+  GoalsIndexRoute: GoalsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -21,7 +21,7 @@ export function FirstRunOnboardingCard({
         <CardDescription>{body}</CardDescription>
       </CardHeader>
       <CardContent>
-        <Link to="/add-goal" className={buttonVariants()}>
+        <Link to="/goals/new" className={buttonVariants()}>
           {buttonLabel}
         </Link>
       </CardContent>

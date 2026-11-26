@@ -1,5 +1,9 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
+
+// Routes are code-split, so a test's first render can wait on a module import under load.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no scrolling; the router's scroll restoration calls this on every navigation.
 window.scrollTo = () => {};
@@ -18,3 +22,12 @@ Object.defineProperty(navigator, 'locks', {
     },
   },
 });
+
+// jsdom has no media queries. Tests run at desktop width unless they stub this.
+window.matchMedia = (query: string) =>
+  ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }) as unknown as MediaQueryList;

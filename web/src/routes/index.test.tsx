@@ -27,7 +27,7 @@ describe('Home', () => {
     expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Create first goal' })).toHaveAttribute(
       'href',
-      '/add-goal'
+      '/goals/new'
     );
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });

@@ -13,3 +13,13 @@ export function formatCurrency(amount: number): string {
 export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
+
+export function formatUpdatedDate(isoDate: string, now = new Date()): string {
+  const date = new Date(isoDate);
+
+  return date.toLocaleDateString(undefined, {
+    month: 'long',
+    day: 'numeric',
+    ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }),
+  });
+}

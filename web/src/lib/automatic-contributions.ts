@@ -1,6 +1,6 @@
 import type { AppData, Goal, ProgressEvent, ViewPeriod } from '@/types/app-data';
 
-const AUTOMATIC_CONTRIBUTION_NOTES: Record<ViewPeriod, string> = {
+export const scheduledContributionLabels: Record<ViewPeriod, string> = {
   week: 'Scheduled weekly contribution',
   month: 'Scheduled monthly contribution',
   year: 'Scheduled yearly contribution',
@@ -56,6 +56,10 @@ function getNextPeriodStart(view: ViewPeriod, date: Date) {
   return next;
 }
 
+export function getDaysInAnchorMonth(month: number): number {
+  return new Date(2000, month, 0).getDate();
+}
+
 export function getDefaultAutoContributionAnchor(recurringState: ViewPeriod): string {
   if (recurringState === 'week') {
     return '5';
@@ -102,7 +106,7 @@ export function parseAutoContributionAnchor(recurringState: ViewPeriod, anchor?:
   }
 
   const normalizedMonth = Math.max(1, Math.min(12, month));
-  const maxDay = new Date(2000, normalizedMonth, 0).getDate();
+  const maxDay = getDaysInAnchorMonth(normalizedMonth);
   const normalizedDay = Math.max(1, Math.min(maxDay, day));
 
   return {
@@ -152,7 +156,7 @@ function buildAutomaticEvent(goal: Goal, periodStart: Date): ProgressEvent {
     goalId: goal.id,
     amount: goal.autoContributionAmount ?? 0,
     eventDate,
-    note: AUTOMATIC_CONTRIBUTION_NOTES[view],
+    note: scheduledContributionLabels[view],
     source: 'automatic',
     createdAt: eventDate,
   };

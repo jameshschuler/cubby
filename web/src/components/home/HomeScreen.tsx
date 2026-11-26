@@ -15,7 +15,7 @@ export function HomeScreen() {
       <HomeHeader />
       <ViewFilterTabs />
       <PeriodNavigator />
-      <div className="grid gap-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-start">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] md:items-start">
         <HomeSummaryCard />
         {showOnboarding ? <FirstRunOnboardingCard /> : <HomeGoalsCard />}
       </div>

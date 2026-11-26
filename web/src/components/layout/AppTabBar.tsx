@@ -19,7 +19,7 @@ export function AppTabBar() {
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: to === '/' }}
             className="flex min-w-0 flex-1 flex-col items-center gap-1 py-2 text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[status=active]:font-medium data-[status=active]:text-primary"
           >
             <Icon className="size-5" aria-hidden />

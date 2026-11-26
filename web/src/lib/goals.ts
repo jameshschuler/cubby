@@ -17,6 +17,27 @@ const periodNames: Record<ViewPeriod, string> = {
   year: 'year',
 };
 
+export const goalCategories: GoalCategory[] = [
+  'short-term savings',
+  'long-term savings',
+  'investing',
+  'other',
+];
+
+export const accountTypes: AccountType[] = [
+  'hysa',
+  'individual brokerage',
+  'roth ira',
+  '401k',
+  '529',
+  'traditional ira',
+  'utma',
+  'hsa',
+  'fidelity cash management',
+  'crypto',
+  'other',
+];
+
 export const categoryLabels: Record<GoalCategory, string> = {
   'short-term savings': 'Short Term',
   'long-term savings': 'Long Term',

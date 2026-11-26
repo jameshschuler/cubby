@@ -31,3 +31,7 @@ window.matchMedia = (query: string) =>
     addEventListener: () => {},
     removeEventListener: () => {},
   }) as unknown as MediaQueryList;
+
+// jsdom has no object URLs. Tests spy on these to read downloaded files.
+URL.createObjectURL = () => 'blob:test';
+URL.revokeObjectURL = () => {};

@@ -82,6 +82,23 @@ describe('Home', () => {
     expect(within(screen.getByRole('list')).getByText('25% complete')).toBeInTheDocument();
   });
 
+  it('starts each contribution update from the saved amount', async () => {
+    await repository.addGoal(monthlyGoal);
+    renderApp('/');
+    const openForm = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Update contribution for Emergency fund' })
+      );
+      return screen.findByLabelText('Amount');
+    };
+
+    await userEvent.type(await openForm(), '999');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    expect(await openForm()).toHaveValue('0');
+  });
+
   it.each(['-5', '', '1e309'])('rejects the amount "%s" without saving', async (input) => {
     await repository.addGoal(monthlyGoal);
     renderApp('/');

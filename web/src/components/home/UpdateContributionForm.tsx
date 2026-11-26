@@ -1,12 +1,11 @@
 import { type FormEvent, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useHomeContext } from '@/contexts/home-context';
 import { useReplaceGoalProgress } from '@/hooks/useAppDataMutations';
-import { parseAmountInput, toAmountInputText } from '@/lib/amount-input';
+import { parseNonNegativeAmount, toAmountInputText } from '@/lib/amount-input';
 
 export function UpdateContributionForm({ goalId, progress }: { goalId: string; progress: number }) {
   const { selectedView, anchorDate, stopEditing } = useHomeContext();
@@ -16,8 +15,8 @@ export function UpdateContributionForm({ goalId, progress }: { goalId: string; p
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const parsedAmount = parseAmountInput(amount);
-    if (!amount.trim() || !Number.isFinite(parsedAmount) || parsedAmount < 0) {
+    const parsedAmount = parseNonNegativeAmount(amount);
+    if (parsedAmount === null) {
       setError('Enter an amount of 0 or more.');
       return;
     }
@@ -49,12 +48,14 @@ export function UpdateContributionForm({ goalId, progress }: { goalId: string; p
         />
         {error && <FieldError>{error}</FieldError>}
       </Field>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="outline" onClick={stopEditing}>
+          Cancel
+        </Button>
         <Button type="submit" disabled={replaceGoalProgress.isPending}>
           {replaceGoalProgress.isPending ? 'Saving…' : 'Save'}
         </Button>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

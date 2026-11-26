@@ -30,6 +30,8 @@ export interface HomeContextValue {
   savingsTargetLabel: string | null;
   showOnboarding: boolean;
   editingRow: GoalProgressRow | null;
+  isEditing: boolean;
+  editingSession: number;
   selectView: (view: GoalDisplayFilter) => void;
   movePeriod: (direction: -1 | 1) => void;
   startEditing: (goalId: string) => void;
@@ -46,6 +48,8 @@ export function HomeProvider({ children }: PropsWithChildren) {
   const [selectedViewOverride, setSelectedViewOverride] = useState<GoalDisplayFilter | null>(null);
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingSession, setEditingSession] = useState(0);
 
   const selectedView = selectedViewOverride ?? data.settings.defaultView;
   const goalRows = getGoalsForView(data.goals, selectedView).map((goal) => ({
@@ -92,8 +96,14 @@ export function HomeProvider({ children }: PropsWithChildren) {
     editingRow: goalRows.find((row) => row.goal.id === editingGoalId) ?? null,
     selectView,
     movePeriod,
-    startEditing: setEditingGoalId,
-    stopEditing: () => setEditingGoalId(null),
+    isEditing,
+    editingSession,
+    startEditing: (goalId) => {
+      setEditingGoalId(goalId);
+      setEditingSession((session) => session + 1);
+      setIsEditing(true);
+    },
+    stopEditing: () => setIsEditing(false),
     registerLogoTap: () => logoTap.mutate(),
   };
 

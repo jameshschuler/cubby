@@ -1,4 +1,4 @@
-import { parseAmountInput, toAmountInputText } from '@/lib/amount-input';
+import { parseAmountInput, parseNonNegativeAmount, toAmountInputText } from '@/lib/amount-input';
 import { formatCurrency } from '@/lib/formatters';
 
 describe('parseAmountInput', () => {
@@ -32,5 +32,19 @@ describe('toAmountInputText', () => {
     expect(toAmountInputText(0.1 + 0.2)).toBe('0.3');
     expect(toAmountInputText(1250)).toBe('1250');
     expect(toAmountInputText(12.345)).toBe('12.35');
+  });
+});
+
+describe('parseNonNegativeAmount', () => {
+  it.each([
+    ['$5,000', 5000],
+    ['0', 0],
+    ['', null],
+    ['  ', null],
+    ['-1', null],
+    ['Infinity', null],
+    ['ten', null],
+  ])('parses "%s" as %s', (text, expected) => {
+    expect(parseNonNegativeAmount(text)).toBe(expected);
   });
 });

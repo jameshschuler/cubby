@@ -1,34 +1,25 @@
 import { UpdateContributionForm } from '@/components/home/UpdateContributionForm';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { ResponsiveDialog } from '@/components/layout/ResponsiveDialog';
 import { useHomeContext } from '@/contexts/home-context';
 
 export function UpdateContributionDialog() {
-  const { editingRow, periodLabel, stopEditing } = useHomeContext();
+  const { editingRow, isEditing, editingSession, periodLabel, stopEditing } = useHomeContext();
+  const goalName = editingRow ? editingRow.goal.nickname || editingRow.goal.name : '';
 
   return (
-    <Dialog open={editingRow !== null} onOpenChange={(open) => !open && stopEditing()}>
+    <ResponsiveDialog
+      open={isEditing && editingRow !== null}
+      onOpenChange={(open) => !open && stopEditing()}
+      title="Update contribution"
+      description={periodLabel ? `${goalName} · ${periodLabel}` : goalName}
+    >
       {editingRow && (
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Update contribution</DialogTitle>
-            <DialogDescription>
-              {editingRow.goal.nickname || editingRow.goal.name}
-              {periodLabel && ` · ${periodLabel}`}
-            </DialogDescription>
-          </DialogHeader>
-          <UpdateContributionForm
-            key={editingRow.goal.id}
-            goalId={editingRow.goal.id}
-            progress={editingRow.progress}
-          />
-        </DialogContent>
+        <UpdateContributionForm
+          key={editingSession}
+          goalId={editingRow.goal.id}
+          progress={editingRow.progress}
+        />
       )}
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

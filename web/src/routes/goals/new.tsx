@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { GoalForm } from '@/components/goals/GoalForm';
 import { GoalFormPage } from '@/components/goals/GoalFormPage';
 import { GoalsScreen } from '@/components/goals/GoalsScreen';
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { BottomDrawer } from '@/components/layout/BottomDrawer';
 import { GoalFormProvider } from '@/contexts/goal-form-context';
 import { useAddGoal } from '@/hooks/useAppDataMutations';
 import { useIsMobile } from '@/hooks/useIsMobile';
@@ -32,20 +32,13 @@ function NewGoalPage() {
       {isMobile ? (
         <>
           <GoalsScreen />
-          <Drawer
+          <BottomDrawer
             open
-            showSwipeHandle
+            title="New goal"
             onOpenChange={(open) => !open && !addGoal.isPending && showGoals()}
           >
-            <DrawerContent>
-              <DrawerHeader>
-                <DrawerTitle>New goal</DrawerTitle>
-              </DrawerHeader>
-              <div className="overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                {form}
-              </div>
-            </DrawerContent>
-          </Drawer>
+            {form}
+          </BottomDrawer>
         </>
       ) : (
         <GoalFormPage title="New goal">{form}</GoalFormPage>

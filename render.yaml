@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: cubby-web
+    name: getcubby
     runtime: static
     rootDir: web
     buildCommand: npm ci && npm run build

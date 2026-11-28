@@ -5,13 +5,13 @@ on:
     branches:
       - main
     paths:
-      - "cubby/**"
+      - "web/**"
       - ".github/workflows/**"
   pull_request:
     branches:
       - main
     paths:
-      - "cubby/**"
+      - "web/**"
       - ".github/workflows/**"
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: cubby
+        working-directory: web
 
     steps:
       - name: Checkout
@@ -29,9 +29,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-          cache-dependency-path: cubby/package-lock.json
+          cache-dependency-path: web/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -40,10 +40,13 @@ jobs:
         run: npm test
 
       - name: Run typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Run lint
         run: npm run lint
 
       - name: Run formatting check
         run: npm run format:check
+
+      - name: Build
+        run: npm run build

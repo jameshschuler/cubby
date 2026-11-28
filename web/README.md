@@ -1,6 +1,6 @@
 # Cubby Web
 
-The web and PWA version of Cubby. It replaces the React Native app in `../cubby`.
+Cubby is a local-first savings goal tracker. This is the web app, which also installs as a PWA and works offline.
 
 ## Stack
 

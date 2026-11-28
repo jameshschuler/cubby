@@ -1,6 +1,6 @@
 # Repository Instructions
 
-Cubby is moving from the React Native app in `cubby/` to the web app and PWA in `web/`. New work goes in `web/`. The static marketing site is in `site/`.
+Cubby is a local-first savings goal tracker, built as a web app and PWA in `web/`.
 
 ## Coding Style
 
@@ -128,5 +128,5 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 
 ### Misc
 
-- There is no CI and there are no git hooks. Run format, lint and tests locally before committing.
+- `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. There are no git hooks, so run format, lint and tests locally before committing.
 - Security issues/vulnerabilities are never reported in public issue trackers or PRs.

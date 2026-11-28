@@ -1,12 +1,6 @@
 import { Link } from '@tanstack/react-router';
-import { Award, ChartColumn, House, Target } from 'lucide-react';
 
-const tabs = [
-  { to: '/', label: 'Home', icon: House },
-  { to: '/goals', label: 'Goals', icon: Target },
-  { to: '/achievements', label: 'Achievements', icon: Award },
-  { to: '/stats', label: 'Stats', icon: ChartColumn },
-] as const;
+import { mainNavItems } from '@/components/layout/nav-items';
 
 export function AppTabBar() {
   return (
@@ -15,7 +9,7 @@ export function AppTabBar() {
       className="fixed inset-x-0 bottom-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto flex max-w-5xl">
-        {tabs.map(({ to, label, icon: Icon }) => (
+        {mainNavItems.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}

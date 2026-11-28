@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createContext, type PropsWithChildren, useContext, useState } from 'react';
 
-import { useRegisterLogoTap, useUpdateSettings } from '@/hooks/useAppDataMutations';
+import { useUpdateSettings } from '@/hooks/useAppDataMutations';
 import {
   getSavingsRateForView,
   getTargetSavedAmountForView,
@@ -36,7 +36,6 @@ export interface HomeContextValue {
   movePeriod: (direction: -1 | 1) => void;
   startEditing: (goalId: string) => void;
   stopEditing: () => void;
-  registerLogoTap: () => void;
 }
 
 const HomeContext = createContext<HomeContextValue | null>(null);
@@ -44,7 +43,6 @@ const HomeContext = createContext<HomeContextValue | null>(null);
 export function HomeProvider({ children }: PropsWithChildren) {
   const { data } = useSuspenseQuery(appDataQuery);
   const updateSettings = useUpdateSettings();
-  const logoTap = useRegisterLogoTap();
   const [selectedViewOverride, setSelectedViewOverride] = useState<GoalDisplayFilter | null>(null);
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
@@ -104,7 +102,6 @@ export function HomeProvider({ children }: PropsWithChildren) {
       setIsEditing(true);
     },
     stopEditing: () => setIsEditing(false),
-    registerLogoTap: () => logoTap.mutate(),
   };
 
   return <HomeContext value={value}>{children}</HomeContext>;

@@ -5,6 +5,7 @@ import { achievements } from '@/components/achievements/achievement-constants';
 import type { GoalInput } from '@/lib/app-data-updates';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
+import { mockPhoneScreen } from '@/test/screen-width';
 
 const goalInput: GoalInput = {
   name: 'Emergency fund',
@@ -22,6 +23,10 @@ function achievementCard(title: string) {
 describe('Achievements', () => {
   beforeEach(async () => {
     await repository.reset();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('shows progress and which achievements are earned', async () => {
@@ -63,11 +68,20 @@ describe('Achievements', () => {
     expect(await screen.findByRole('heading', { name: 'Achievements' })).toBeInTheDocument();
   });
 
+  it('unlocks the logo achievement from the Home header on phones', async () => {
+    mockPhoneScreen();
+    renderApp('/');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cubby logo' }));
+
+    expect(await screen.findByText('Achievement unlocked')).toBeInTheDocument();
+  });
+
   it('does not announce achievements that were already earned', async () => {
     await repository.addGoal(goalInput);
     renderApp('/');
 
-    await screen.findByRole('heading', { name: 'Cubby' });
+    await screen.findByRole('heading', { name: 'Home' });
 
     expect(screen.queryByText('Achievement unlocked')).not.toBeInTheDocument();
   });

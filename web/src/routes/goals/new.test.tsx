@@ -1,8 +1,9 @@
-import { act, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
+import { mockPhoneScreen } from '@/test/screen-width';
 
 async function chooseOption(field: string, option: string) {
   await userEvent.click(screen.getByLabelText(field));
@@ -179,26 +180,11 @@ describe('New goal', () => {
 });
 
 describe('New goal on a phone', () => {
-  let isMobile = true;
-  const widthListeners = new Set<(event: { matches: boolean }) => void>();
+  let screenWidth: ReturnType<typeof mockPhoneScreen>;
 
   beforeEach(async () => {
     await repository.reset();
-    isMobile = true;
-    widthListeners.clear();
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (query) =>
-        ({
-          get matches() {
-            return isMobile;
-          },
-          media: query,
-          addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
-            widthListeners.add(listener),
-          removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
-            widthListeners.delete(listener),
-        }) as unknown as MediaQueryList
-    );
+    screenWidth = mockPhoneScreen();
   });
 
   afterEach(() => {
@@ -235,10 +221,7 @@ describe('New goal on a phone', () => {
     renderApp('/goals/new');
     await userEvent.type(await screen.findByLabelText('Account name'), 'Emergency fund');
 
-    act(() => {
-      isMobile = false;
-      widthListeners.forEach((listener) => listener({ matches: isMobile }));
-    });
+    screenWidth.widen();
 
     expect(await screen.findByRole('heading', { name: 'New goal' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

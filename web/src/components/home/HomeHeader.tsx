@@ -1,18 +1,21 @@
 import { Link } from '@tanstack/react-router';
 import { SlidersHorizontal } from 'lucide-react';
 
-import { Button, buttonVariants } from '@/components/ui/button';
-import { useHomeContext } from '@/contexts/home-context';
+import { LogoButton } from '@/components/layout/LogoButton';
+import { buttonVariants } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/useIsMobile';
 
 export function HomeHeader() {
-  const { registerLogoTap } = useHomeContext();
+  const isMobile = useIsMobile();
+
+  if (!isMobile) {
+    return <h1 className="text-lg font-medium">Home</h1>;
+  }
 
   return (
     <header className="flex items-center justify-between gap-3">
       <div className="flex items-center gap-2">
-        <Button variant="ghost" size="icon" aria-label="Cubby logo" onClick={registerLogoTap}>
-          <img src="/icon.png" alt="" className="size-7 rounded-md" />
-        </Button>
+        <LogoButton />
         <h1 className="text-lg font-medium">Cubby</h1>
       </div>
       <Link

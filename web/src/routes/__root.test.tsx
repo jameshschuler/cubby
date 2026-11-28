@@ -1,9 +1,10 @@
 import { focusManager } from '@tanstack/react-query';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
+import { mockPhoneScreen } from '@/test/screen-width';
 
 describe('root layout', () => {
   beforeEach(async () => {
@@ -31,12 +32,12 @@ describe('root layout', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('heading', { name: 'Cubby' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument();
   });
 
   it('reloads app data when the window regains focus', async () => {
     renderApp('/');
-    await screen.findByRole('heading', { name: 'Cubby' });
+    await screen.findByRole('heading', { name: 'Home' });
     // Suspense queries stay fresh for at least a second, so focus only reloads after that.
     await new Promise((resolve) => setTimeout(resolve, 1100));
     const load = vi.spyOn(repository, 'load');
@@ -45,5 +46,26 @@ describe('root layout', () => {
     focusManager.setFocused(true);
 
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
+  });
+
+  it('uses a sidebar with settings on wider screens', async () => {
+    renderApp('/');
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'href',
+      '/settings'
+    );
+    expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);
+  });
+
+  it('uses bottom tabs and a settings button in the Home header on phones', async () => {
+    mockPhoneScreen();
+    renderApp('/');
+
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link')).toHaveLength(4);
+    expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 });

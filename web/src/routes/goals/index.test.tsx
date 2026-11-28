@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { GoalInput } from '@/lib/app-data-updates';
@@ -49,7 +49,7 @@ describe('Goals', () => {
     renderApp('/goals');
 
     expect(await screen.findByRole('heading', { name: 'Vacation' })).toBeInTheDocument();
-    expect(screen.getByText('Bonus')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'bonus' })).toBeInTheDocument();
     expect(screen.getByText('One-time')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Edit Vacation' })).toHaveAttribute(
       'href',
@@ -88,5 +88,20 @@ describe('Goals', () => {
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(screen.queryByText("Couldn't delete this goal. Try again.")).not.toBeInTheDocument();
     vi.restoreAllMocks();
+  });
+
+  it('groups goals by institution', async () => {
+    await repository.addGoal({ ...goalInput, name: 'Brokerage', origin: 'Fidelity' });
+    await repository.addGoal({ ...goalInput, name: 'Savings', origin: 'Ally' });
+    await repository.addGoal({ ...goalInput, name: 'Cash', origin: '' });
+    renderApp('/goals');
+
+    await screen.findByRole('heading', { name: 'Brokerage' });
+    const groups = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(groups).toEqual(['Ally', 'Fidelity', 'No institution']);
+    const ally = screen.getByRole('heading', { name: 'Ally' }).closest('section')!;
+    expect(within(ally).getByRole('heading', { name: 'Savings' })).toBeInTheDocument();
   });
 });

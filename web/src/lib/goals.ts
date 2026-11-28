@@ -3,7 +3,6 @@ import { formatCurrency } from '@/lib/formatters';
 import type {
   AccountType,
   Goal,
-  GoalCategory,
   GoalDisplayFilter,
   ProgressEvent,
   ViewPeriod,
@@ -16,13 +15,6 @@ const periodNames: Record<ViewPeriod, string> = {
   month: 'month',
   year: 'year',
 };
-
-export const goalCategories: GoalCategory[] = [
-  'short-term savings',
-  'long-term savings',
-  'investing',
-  'other',
-];
 
 export const accountTypes: AccountType[] = [
   'hysa',
@@ -37,13 +29,6 @@ export const accountTypes: AccountType[] = [
   'crypto',
   'other',
 ];
-
-export const categoryLabels: Record<GoalCategory, string> = {
-  'short-term savings': 'Short Term',
-  'long-term savings': 'Long Term',
-  investing: 'Investing',
-  other: 'Other',
-};
 
 export const accountTypeLabels: Record<AccountType, string> = {
   hysa: 'HYSA',
@@ -101,21 +86,33 @@ export function getProgressStatus(percent: number): string {
   return percent >= 100 ? 'Complete' : `${percent}% complete`;
 }
 
-export function formatGoalTag(value: string): string {
-  return value.replace(
-    /(^|[\s-])(\w)/g,
-    (_match, separator: string, letter: string) => `${separator}${letter.toUpperCase()}`
-  );
+export function getAccountTypeTag(goal: Goal, displayName: string): string | null {
+  const label = goal.accountType && accountTypeLabels[goal.accountType];
+  return label && label !== displayName ? label : null;
 }
 
-export function getGoalTags(goal: Goal): string[] {
-  return [
-    goal.origin && formatGoalTag(goal.origin),
-    goal.accountType && accountTypeLabels[goal.accountType],
-    goal.category && categoryLabels[goal.category],
-  ]
-    .filter((tag): tag is string => Boolean(tag))
-    .slice(0, 2);
+export interface InstitutionGroup<T> {
+  key: string;
+  label: string;
+  items: T[];
+}
+
+export function groupByInstitution<T>(
+  items: T[],
+  getInstitution: (item: T) => string
+): InstitutionGroup<T>[] {
+  const groups = new Map<string, InstitutionGroup<T>>();
+  for (const item of items) {
+    const institution = getInstitution(item).trim().replace(/\s+/g, ' ');
+    const key = institution.toLowerCase();
+    const group = groups.get(key) ?? { key, label: institution || 'No institution', items: [] };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+
+  return [...groups.values()].sort((a, b) =>
+    a.key === '' ? 1 : b.key === '' ? -1 : a.key.localeCompare(b.key)
+  );
 }
 
 export function getGoalScheduleLabel(goal: Goal): string {

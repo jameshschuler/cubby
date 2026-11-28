@@ -29,7 +29,6 @@ describe('Edit goal', () => {
     expect(name).toHaveValue('Emergency fund');
     expect(screen.getByLabelText('Monthly contribution')).toHaveValue('200');
     expect(screen.getByLabelText('Contribution day')).toHaveTextContent('15');
-    expect(screen.getByLabelText('Category')).toHaveTextContent('None');
 
     await userEvent.clear(name);
     await userEvent.type(name, 'Rainy day fund');

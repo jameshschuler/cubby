@@ -5,26 +5,18 @@ import { DeleteGoalDialog } from '@/components/goals/DeleteGoalDialog';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { formatCurrency, formatUpdatedDate } from '@/lib/formatters';
-import { getGoalScheduleLabel, getGoalTags } from '@/lib/goals';
+import { getGoalScheduleLabel, getAccountTypeTag } from '@/lib/goals';
 import type { Goal } from '@/types/app-data';
 
 export function GoalCard({ goal }: { goal: Goal }) {
-  const tags = getGoalTags(goal);
+  const accountTypeTag = getAccountTypeTag(goal, goal.name);
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="truncate font-medium">{goal.name}</h2>
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {tags.map((tag) => (
-                <Badge key={tag} variant="secondary">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-          )}
+          <h3 className="truncate font-medium">{goal.name}</h3>
+          {accountTypeTag && <Badge variant="secondary">{accountTypeTag}</Badge>}
         </div>
         <div className="flex shrink-0 gap-1">
           <Link

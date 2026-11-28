@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useStatsContext } from '@/contexts/stats-context';
 import { formatCurrency } from '@/lib/formatters';
-import { accountTypeLabels, categoryLabels, getGoalScheduleLabel } from '@/lib/goals';
+import { accountTypeLabels, getGoalScheduleLabel } from '@/lib/goals';
 
 export function StatsGoalDetails() {
   const { selectedGoal } = useStatsContext();
@@ -15,7 +15,6 @@ export function StatsGoalDetails() {
     ['Schedule', getGoalScheduleLabel(selectedGoal)],
     ['Institution', selectedGoal.origin],
     ['Account type', selectedGoal.accountType && accountTypeLabels[selectedGoal.accountType]],
-    ['Category', selectedGoal.category && categoryLabels[selectedGoal.category]],
   ].filter((detail): detail is [string, string] => Boolean(detail[1]));
 
   return (
@@ -26,7 +25,7 @@ export function StatsGoalDetails() {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
           {details.map(([label, value]) => (
             <div key={label} className="min-w-0">
               <dt className="text-muted-foreground">{label}</dt>

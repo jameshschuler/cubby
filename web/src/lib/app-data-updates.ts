@@ -9,7 +9,6 @@ import type {
   AccountType,
   AppData,
   Goal,
-  GoalCategory,
   GoalDisplayFilter,
   ProgressEvent,
   RecurringState,
@@ -19,7 +18,6 @@ export interface GoalInput {
   name: string;
   nickname: string;
   origin: string;
-  category?: GoalCategory;
   accountType?: AccountType;
   targetAmount: number;
   autoContributionAmount?: number;
@@ -72,7 +70,6 @@ function applyGoalInput(input: GoalInput) {
     name: input.name.trim(),
     nickname: input.nickname.trim(),
     origin: input.origin.trim(),
-    category: input.category,
     accountType: input.accountType,
     cadence: input.isRecurring ? getCadenceForRecurringState(input.recurringState) : 'monthly',
     isRecurring: input.isRecurring,

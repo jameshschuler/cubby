@@ -8,7 +8,6 @@ export const defaultData: AppData = {
   goals: [],
   progressEvents: [],
   settings: {
-    defaultView: 'month',
     targetSavingsRate: 0.15,
     savingsTargetMode: 'rate',
     yearlySavingsGoalAmount: 0,
@@ -38,7 +37,6 @@ export function normalizeAppData(parsed: Partial<AppData>): AppData {
     goals: (parsed.goals ?? []).map((goal) => normalizeGoal(goal)),
     progressEvents: (parsed.progressEvents ?? []).map((event) => normalizeProgressEvent(event)),
     settings: {
-      defaultView: parsed.settings?.defaultView ?? 'month',
       targetSavingsRate: parsed.settings?.targetSavingsRate ?? 0.15,
       savingsTargetMode:
         parsed.settings?.savingsTargetMode === 'yearly-goal' ? 'yearly-goal' : 'rate',
@@ -59,7 +57,6 @@ function normalizeGoal(goal: Partial<Goal>): Goal {
     name: goal.name ?? '',
     nickname: goal.nickname ?? '',
     origin: goal.origin ?? '',
-    category: goal.category,
     accountType: goal.accountType,
     cadence: goal.cadence ?? 'monthly',
     isRecurring: goal.isRecurring ?? false,

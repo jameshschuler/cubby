@@ -34,7 +34,6 @@ describe('createAppDataStorage', () => {
         ],
         progressEvents: [{ id: 'event-1', goalId: 'goal-1', amount: '500', source: 'automatic' }],
         settings: {
-          defaultView: 'year',
           targetSavingsRate: 0.25,
           savingsTargetMode: 'yearly-goal',
           yearlySavingsGoalAmount: 24000,
@@ -64,7 +63,6 @@ describe('createAppDataStorage', () => {
       source: 'automatic',
     });
     expect(data.settings).toEqual({
-      defaultView: 'year',
       targetSavingsRate: 0.25,
       savingsTargetMode: 'yearly-goal',
       yearlySavingsGoalAmount: 24000,

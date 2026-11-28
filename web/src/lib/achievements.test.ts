@@ -7,7 +7,6 @@ type AppDataOverrides = Omit<Partial<AppData>, 'settings'> & {
 
 function buildData(overrides?: AppDataOverrides): AppData {
   const settings = {
-    defaultView: 'month' as const,
     targetSavingsRate: 0.15,
     savingsTargetMode: 'rate' as const,
     yearlySavingsGoalAmount: 0,
@@ -30,7 +29,6 @@ describe('getAchievementStatuses', () => {
   it('unlocks profile-complete when income and target settings are configured', () => {
     const data = buildData({
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -48,7 +46,6 @@ describe('getAchievementStatuses', () => {
   it('unlocks logo-tap after tapping the app logo', () => {
     const data = buildData({
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.15,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -67,7 +64,6 @@ describe('getAchievementStatuses', () => {
   it('keeps profile-complete locked when income is missing', () => {
     const data = buildData({
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -424,7 +420,6 @@ describe('getAchievementStatuses', () => {
         },
       ],
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -470,7 +465,6 @@ describe('getAchievementStatuses', () => {
         },
       ],
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -558,7 +552,6 @@ describe('getAchievementStatuses', () => {
         },
       ],
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,
@@ -646,7 +639,6 @@ describe('getAchievementStatuses', () => {
         },
       ],
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,

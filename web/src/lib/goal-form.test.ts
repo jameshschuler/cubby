@@ -1,6 +1,7 @@
 import {
   emptyGoalFormValues,
   type GoalFormValues,
+  getNameForAccountType,
   goalToFormValues,
   toGoalInput,
   validateGoalForm,
@@ -82,7 +83,6 @@ describe('toGoalInput', () => {
       name: 'Emergency fund',
       nickname: '',
       origin: '',
-      category: undefined,
       accountType: undefined,
       targetAmount: 2500,
       isRecurring: true,
@@ -154,5 +154,31 @@ describe('goalToFormValues', () => {
     const goal = createGoal({ isRecurring: true, recurringState, autoContributionAnchor: anchor });
 
     expect(goalToFormValues(goal).autoContributionAnchor).toBe(expected);
+  });
+});
+
+describe('getNameForAccountType', () => {
+  it('fills an empty name from the account type', () => {
+    expect(getNameForAccountType(emptyGoalFormValues, 'roth ira')).toBe('Roth IRA');
+  });
+
+  it('replaces a name it filled in earlier', () => {
+    const values = { ...emptyGoalFormValues, accountType: 'roth ira' as const, name: 'Roth IRA' };
+
+    expect(getNameForAccountType(values, 'hysa')).toBe('HYSA');
+  });
+
+  it('keeps a name the user typed', () => {
+    const values = { ...emptyGoalFormValues, accountType: 'hysa' as const, name: 'Rainy day fund' };
+
+    expect(getNameForAccountType(values, 'roth ira')).toBe('Rainy day fund');
+  });
+
+  it('leaves the name alone for other or no account type', () => {
+    const values = { ...emptyGoalFormValues, accountType: 'roth ira' as const, name: 'Roth IRA' };
+
+    expect(getNameForAccountType(values, 'other')).toBe('Roth IRA');
+    expect(getNameForAccountType(values, undefined)).toBe('Roth IRA');
+    expect(getNameForAccountType(emptyGoalFormValues, 'other')).toBe('');
   });
 });

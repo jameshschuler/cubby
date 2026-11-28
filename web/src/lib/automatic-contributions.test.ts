@@ -6,7 +6,6 @@ import { createGoal, createProgressEvent } from '@/test/factories';
 import type { AppData } from '@/types/app-data';
 
 const baseSettings: AppData['settings'] = {
-  defaultView: 'month',
   targetSavingsRate: 0.15,
   savingsTargetMode: 'rate',
   yearlySavingsGoalAmount: 0,

@@ -13,7 +13,6 @@ const goalInput: GoalInput = {
   name: ' Emergency fund ',
   nickname: 'Rainy day',
   origin: 'Salary',
-  category: 'short-term savings',
   accountType: 'hysa',
   targetAmount: 2500,
   autoContributionAmount: 100,

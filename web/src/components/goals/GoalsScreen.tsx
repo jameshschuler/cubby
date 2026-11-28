@@ -3,6 +3,7 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { GoalCard } from '@/components/goals/GoalCard';
 import { GoalsHeader } from '@/components/goals/GoalsHeader';
 import { FirstRunOnboardingCard } from '@/components/onboarding/FirstRunOnboardingCard';
+import { groupByInstitution } from '@/lib/goals';
 import { shouldShowOnboarding } from '@/lib/onboarding';
 import { appDataQuery } from '@/lib/queries';
 
@@ -21,11 +22,18 @@ export function GoalsScreen() {
       {data.goals.length === 0 ? (
         <FirstRunOnboardingCard {...(shouldShowOnboarding(data) ? {} : noGoalsCopy)} />
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {data.goals.map((goal) => (
-            <GoalCard key={goal.id} goal={goal} />
+        <div className="flex flex-col gap-6">
+          {groupByInstitution(data.goals, (goal) => goal.origin).map((group) => (
+            <section key={group.key} className="flex flex-col gap-2">
+              <h2 className="text-sm font-medium text-muted-foreground">{group.label}</h2>
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {group.items.map((goal) => (
+                  <GoalCard key={goal.id} goal={goal} />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   );

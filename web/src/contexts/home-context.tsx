@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createContext, type PropsWithChildren, useContext, useState } from 'react';
 
-import { useUpdateSettings } from '@/hooks/useAppDataMutations';
 import {
   getSavingsRateForView,
   getTargetSavedAmountForView,
@@ -42,14 +41,12 @@ const HomeContext = createContext<HomeContextValue | null>(null);
 
 export function HomeProvider({ children }: PropsWithChildren) {
   const { data } = useSuspenseQuery(appDataQuery);
-  const updateSettings = useUpdateSettings();
-  const [selectedViewOverride, setSelectedViewOverride] = useState<GoalDisplayFilter | null>(null);
+  const [selectedView, setSelectedView] = useState<GoalDisplayFilter>('month');
   const [anchorDate, setAnchorDate] = useState(() => new Date());
   const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editingSession, setEditingSession] = useState(0);
 
-  const selectedView = selectedViewOverride ?? data.settings.defaultView;
   const goalRows = getGoalsForView(data.goals, selectedView).map((goal) => ({
     goal,
     progress: getDisplayedGoalProgress(goal, data.progressEvents, selectedView, anchorDate),
@@ -57,11 +54,8 @@ export function HomeProvider({ children }: PropsWithChildren) {
   const totalSaved = goalRows.reduce((total, row) => total + row.progress, 0);
 
   const selectView = (view: GoalDisplayFilter) => {
-    setSelectedViewOverride(view);
-    if (view !== 'one-time') {
-      updateSettings.mutate({ defaultView: view });
-      setAnchorDate(new Date());
-    }
+    setSelectedView(view);
+    setAnchorDate(new Date());
   };
 
   const movePeriod = (direction: -1 | 1) => {

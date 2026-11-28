@@ -145,6 +145,26 @@ describe('New goal', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('names the goal after the chosen account type', async () => {
+    renderApp('/goals/new');
+    await screen.findByLabelText('Account type');
+
+    await chooseOption('Account type', 'Roth IRA');
+    expect(screen.getByLabelText('Account name')).toHaveValue('Roth IRA');
+
+    await chooseOption('Account type', 'HYSA');
+    expect(screen.getByLabelText('Account name')).toHaveValue('HYSA');
+  });
+
+  it('keeps a typed name when the account type changes', async () => {
+    renderApp('/goals/new');
+    await userEvent.type(await screen.findByLabelText('Account name'), 'Rainy day fund');
+
+    await chooseOption('Account type', 'HYSA');
+
+    expect(screen.getByLabelText('Account name')).toHaveValue('Rainy day fund');
+  });
+
   it('checks the scheduled contribution amount', async () => {
     renderApp('/goals/new');
     await fillBasics('Brokerage', '5200');
@@ -166,14 +186,12 @@ describe('New goal', () => {
     expect(screen.queryByText('Scheduling')).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Institution'), 'Ally');
-    await chooseOption('Category', 'Short Term');
     await userEvent.click(screen.getByRole('button', { name: 'Save goal' }));
 
     expect(await screen.findByRole('heading', { name: 'New laptop' })).toBeInTheDocument();
     expect((await repository.load()).goals[0]).toMatchObject({
       isRecurring: false,
       origin: 'Ally',
-      category: 'short-term savings',
       autoContributionAmount: undefined,
     });
   });

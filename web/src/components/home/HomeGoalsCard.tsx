@@ -2,7 +2,7 @@ import { GoalProgressItem } from '@/components/home/GoalProgressItem';
 import { FirstRunOnboardingCard } from '@/components/onboarding/FirstRunOnboardingCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useHomeContext } from '@/contexts/home-context';
-import { goalFilterLabels } from '@/lib/goals';
+import { goalFilterLabels, groupByInstitution } from '@/lib/goals';
 
 export function HomeGoalsCard() {
   const { selectedView, goalRows } = useHomeContext();
@@ -28,11 +28,18 @@ export function HomeGoalsCard() {
         <CardTitle>Goals</CardTitle>
       </CardHeader>
       <CardContent>
-        <ul className="flex flex-col gap-2">
-          {goalRows.map((row) => (
-            <GoalProgressItem key={row.goal.id} {...row} />
+        <div className="flex flex-col gap-4">
+          {groupByInstitution(goalRows, (row) => row.goal.origin).map((group) => (
+            <section key={group.key} className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
+              <ul className="flex flex-col gap-2">
+                {group.items.map((row) => (
+                  <GoalProgressItem key={row.goal.id} {...row} />
+                ))}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       </CardContent>
     </Card>
   );

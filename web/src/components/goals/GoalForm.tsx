@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { FormEvent } from 'react';
 
-import { GoalAccountFields } from '@/components/goals/GoalAccountFields';
 import { GoalBasicsFields } from '@/components/goals/GoalBasicsFields';
 import { GoalScheduleFields } from '@/components/goals/GoalScheduleFields';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -38,8 +37,6 @@ export function GoalForm({ isPending, hasSaveError, onSubmit }: GoalFormProps) {
           <GoalScheduleFields />
         </>
       )}
-      <FieldSeparator />
-      <GoalAccountFields />
       {hasSaveError && <FieldError>Couldn't save this goal. Try again.</FieldError>}
       <div className="flex justify-end gap-2">
         <Link to="/goals" className={buttonVariants({ variant: 'outline' })}>

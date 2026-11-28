@@ -14,7 +14,6 @@ describe('deleteGoalState', () => {
         createProgressEvent({ id: 'event-2', goalId: 'goal-2', amount: 20 }),
       ],
       settings: {
-        defaultView: 'month',
         targetSavingsRate: 0.2,
         savingsTargetMode: 'rate',
         yearlySavingsGoalAmount: 0,

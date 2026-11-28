@@ -1,6 +1,6 @@
 import type { SelectOption } from '@/components/goals/OptionSelect';
-import { accountTypeLabels, accountTypes, categoryLabels, goalCategories } from '@/lib/goals';
-import type { AccountType, GoalCategory, RecurringState } from '@/types/app-data';
+import { accountTypeLabels, accountTypes } from '@/lib/goals';
+import type { AccountType, RecurringState } from '@/types/app-data';
 
 const none = { value: null, label: 'None' };
 
@@ -52,11 +52,6 @@ export const yearlyDayOptions: SelectOption<string>[] = days.map((day) => ({
   label: day,
   value: day.padStart(2, '0'),
 }));
-
-export const categoryOptions: SelectOption<GoalCategory>[] = [
-  none,
-  ...goalCategories.map((value) => ({ value, label: categoryLabels[value] })),
-];
 
 export const accountTypeOptions: SelectOption<AccountType>[] = [
   none,

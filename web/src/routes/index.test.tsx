@@ -32,20 +32,30 @@ describe('Home', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
-  it('shows the goals for the selected view and remembers the view', async () => {
+  it('shows the goals for the selected view, grouped by institution', async () => {
     await repository.addGoal(monthlyGoal);
     renderApp('/');
 
-    const goals = await screen.findByRole('list');
-    expect(within(goals).getByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
-    expect(within(goals).getByText('0% complete')).toBeInTheDocument();
+    const goal = (await screen.findByRole('heading', { name: 'Emergency fund' })).closest('li')!;
+    expect(within(goal).getByText('0% complete')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'salary' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Yearly' }));
 
     expect(await screen.findByText('No yearly goals yet')).toBeInTheDocument();
-    await vi.waitFor(async () => {
-      expect((await repository.load()).settings.defaultView).toBe('year');
-    });
+  });
+
+  it('always opens on the monthly view', async () => {
+    const { unmount } = renderApp('/');
+    await userEvent.click(await screen.findByRole('tab', { name: 'Yearly' }));
+    unmount();
+
+    renderApp('/');
+
+    expect(await screen.findByRole('tab', { name: 'Monthly' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
   });
 
   it('moves between periods', async () => {

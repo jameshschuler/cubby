@@ -1,11 +1,11 @@
 import {
-  formatGoalTag,
   getDisplayedGoalProgress,
   getGoalScheduleLabel,
   getGoalsForView,
-  getGoalTags,
+  getAccountTypeTag,
   getProgressPercent,
   getProgressStatus,
+  groupByInstitution,
 } from '@/lib/goals';
 import { createGoal, createProgressEvent } from '@/test/factories';
 
@@ -75,28 +75,42 @@ describe('getProgressStatus', () => {
   });
 });
 
-describe('formatGoalTag', () => {
-  it.each([
-    ['salary', 'Salary'],
-    ['side hustle', 'Side Hustle'],
-    ['part-time job', 'Part-Time Job'],
-  ])('formats %s as %s', (value, expected) => {
-    expect(formatGoalTag(value)).toBe(expected);
+describe('getAccountTypeTag', () => {
+  it('shows the account type when it adds something to the name', () => {
+    expect(getAccountTypeTag(createGoal({ accountType: 'hysa' }), 'Emergency fund')).toBe('HYSA');
+  });
+
+  it('hides the account type when the name already says it or there is none', () => {
+    expect(getAccountTypeTag(createGoal({ accountType: 'roth ira' }), 'Roth IRA')).toBeNull();
+    expect(getAccountTypeTag(createGoal(), 'Emergency fund')).toBeNull();
   });
 });
 
-describe('getGoalTags', () => {
-  it('shows the first two of origin, account type and category', () => {
-    const goal = createGoal({ origin: 'bonus', accountType: 'roth ira', category: 'investing' });
+describe('groupByInstitution', () => {
+  it('groups A–Z ignoring case and spacing, with no institution last', () => {
+    const goals = [
+      createGoal({ id: 'a', origin: 'Fidelity' }),
+      createGoal({ id: 'b', origin: '' }),
+      createGoal({ id: 'c', origin: 'ally ' }),
+      createGoal({ id: 'd', origin: 'Ally' }),
+      createGoal({ id: 'e', origin: 'Fidelity  Investments' }),
+      createGoal({ id: 'f', origin: 'fidelity investments' }),
+      createGoal({ id: 'g', origin: 'No institution' }),
+    ];
 
-    expect(getGoalTags(goal)).toEqual(['Bonus', 'Roth IRA']);
+    const groups = groupByInstitution(goals, (goal) => goal.origin);
+
+    expect(groups.map((group) => [group.label, group.items.map((goal) => goal.id)])).toEqual([
+      ['ally', ['c', 'd']],
+      ['Fidelity', ['a']],
+      ['Fidelity Investments', ['e', 'f']],
+      ['No institution', ['g']],
+      ['No institution', ['b']],
+    ]);
   });
 
-  it('skips missing values', () => {
-    expect(getGoalTags(createGoal({ origin: '', category: 'long-term savings' }))).toEqual([
-      'Long Term',
-    ]);
-    expect(getGoalTags(createGoal({ origin: '' }))).toEqual([]);
+  it('returns no groups for no goals', () => {
+    expect(groupByInstitution([], () => '')).toEqual([]);
   });
 });
 

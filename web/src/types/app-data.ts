@@ -1,7 +1,5 @@
 export type Cadence = 'weekly' | 'monthly' | 'bi-monthly' | 'yearly';
 
-export type GoalCategory = 'short-term savings' | 'long-term savings' | 'investing' | 'other';
-
 export type AccountType =
   | 'hysa'
   | 'individual brokerage'
@@ -32,7 +30,6 @@ export interface Goal {
   name: string;
   nickname: string;
   origin: string;
-  category?: GoalCategory;
   accountType?: AccountType;
   cadence: Cadence;
   isRecurring: boolean;
@@ -57,7 +54,6 @@ export interface ProgressEvent {
 }
 
 export interface UserSettings {
-  defaultView: ViewPeriod;
   targetSavingsRate: number;
   savingsTargetMode: SavingsTargetMode;
   yearlySavingsGoalAmount: number;

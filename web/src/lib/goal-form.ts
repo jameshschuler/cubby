@@ -5,7 +5,8 @@ import {
   parseAutoContributionAnchor,
   scheduledContributionLabels,
 } from '@/lib/automatic-contributions';
-import type { AccountType, Goal, GoalCategory, RecurringState } from '@/types/app-data';
+import { accountTypeLabels } from '@/lib/goals';
+import type { AccountType, Goal, RecurringState } from '@/types/app-data';
 
 export interface GoalFormValues {
   name: string;
@@ -16,7 +17,6 @@ export interface GoalFormValues {
   autoContributionAmount: string;
   autoContributionAnchor: string;
   origin: string;
-  category?: GoalCategory;
   accountType?: AccountType;
 }
 
@@ -49,7 +49,6 @@ export function goalToFormValues(goal: Goal): GoalFormValues {
       parseAutoContributionAnchor(goal.recurringState, goal.autoContributionAnchor)
         .normalizedValue ?? getDefaultAutoContributionAnchor(goal.recurringState),
     origin: goal.origin,
-    category: goal.category,
     accountType: goal.accountType,
   };
 }
@@ -96,7 +95,6 @@ export function toGoalInput(values: GoalFormValues, nickname = ''): GoalInput {
     name: values.name,
     nickname,
     origin: values.origin,
-    category: values.category,
     accountType: values.accountType,
     targetAmount: parseAmountInput(values.targetAmount),
     isRecurring: values.isRecurring,
@@ -109,4 +107,14 @@ export function toGoalInput(values: GoalFormValues, nickname = ''): GoalInput {
           .normalizedValue
       : undefined,
   };
+}
+
+function getNameSuggestion(accountType?: AccountType): string {
+  return accountType && accountType !== 'other' ? accountTypeLabels[accountType] : '';
+}
+
+export function getNameForAccountType(values: GoalFormValues, accountType?: AccountType): string {
+  const suggestion = getNameSuggestion(accountType);
+  const nameIsSuggested = values.name.trim() === getNameSuggestion(values.accountType);
+  return suggestion && nameIsSuggested ? suggestion : values.name;
 }

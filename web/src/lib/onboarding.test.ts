@@ -6,7 +6,6 @@ describe('shouldShowOnboarding', () => {
     goals: [],
     progressEvents: [],
     settings: {
-      defaultView: 'month',
       targetSavingsRate: 0.15,
       savingsTargetMode: 'rate',
       yearlySavingsGoalAmount: 0,

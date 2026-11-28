@@ -68,9 +68,9 @@ describe('createLocalRepository', () => {
   it('updates only the given settings', async () => {
     const { repository } = createTestRepository();
 
-    const data = await repository.updateSettings({ defaultView: 'year' });
+    const data = await repository.updateSettings({ incomeAmount: 4200 });
 
-    expect(data.settings).toEqual({ ...defaultData.settings, defaultView: 'year' });
+    expect(data.settings).toEqual({ ...defaultData.settings, incomeAmount: 4200 });
   });
 
   it('erases all data', async () => {

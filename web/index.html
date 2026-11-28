@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="A private, local-first savings goal tracker." />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Cubby" />
+    <title>Cubby</title>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8efe8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1410" />
+    <script>
+      // Runs before first paint so dark mode never flashes the light theme.
+      const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const applyTheme = () => document.documentElement.classList.toggle('dark', darkQuery.matches);
+      applyTheme();
+      darkQuery.addEventListener('change', applyTheme);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

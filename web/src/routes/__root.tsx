@@ -5,6 +5,7 @@ import { AchievementToaster } from '@/components/achievements/AchievementToaster
 import { AppTabBar } from '@/components/layout/AppTabBar';
 import { PageLoadError } from '@/components/layout/PageLoadError';
 import { PageLoading } from '@/components/layout/PageLoading';
+import { UpdatePrompt } from '@/components/layout/UpdatePrompt';
 import { Toaster } from '@/components/ui/sonner';
 import { appDataQuery } from '@/lib/queries';
 
@@ -24,6 +25,7 @@ function RootLayout() {
       <AppTabBar />
       <Toaster position="top-center" />
       <AchievementToaster />
+      <UpdatePrompt />
     </div>
   );
 }

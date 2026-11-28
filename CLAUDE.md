@@ -129,4 +129,5 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 ### Misc
 
 - `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. There are no git hooks, so run format, lint and tests locally before committing.
+- `render.yaml` deploys `web/` to Render as a static site. Render rebuilds on pushes to `main` once the checks pass. Every file is served with `no-cache`, so the HTML and service worker are always re-checked and installed copies pick up new versions; the service worker's own cache keeps repeat loads fast.
 - Security issues/vulnerabilities are never reported in public issue trackers or PRs.

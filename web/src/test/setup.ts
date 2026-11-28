@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
+import { toast } from 'sonner';
 
 // Routes are code-split, so a test's first render can wait on a module import under load.
 configure({ asyncUtilTimeout: 3000 });
@@ -35,3 +36,13 @@ window.matchMedia = (query: string) =>
 // jsdom has no object URLs. Tests spy on these to read downloaded files.
 URL.createObjectURL = () => 'blob:test';
 URL.revokeObjectURL = () => {};
+
+// jsdom has no pointer capture; toasts call these when clicked.
+Element.prototype.setPointerCapture = () => {};
+Element.prototype.releasePointerCapture = () => {};
+Element.prototype.hasPointerCapture = () => false;
+
+// Toasts live in a module-level store, so clear them between tests.
+afterEach(() => {
+  toast.dismiss();
+});

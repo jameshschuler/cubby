@@ -1,9 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
 
+import { AchievementToaster } from '@/components/achievements/AchievementToaster';
 import { AppTabBar } from '@/components/layout/AppTabBar';
 import { PageLoadError } from '@/components/layout/PageLoadError';
 import { PageLoading } from '@/components/layout/PageLoading';
+import { Toaster } from '@/components/ui/sonner';
 import { appDataQuery } from '@/lib/queries';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -20,6 +22,8 @@ function RootLayout() {
         <Outlet />
       </main>
       <AppTabBar />
+      <Toaster position="top-center" />
+      <AchievementToaster />
     </div>
   );
 }

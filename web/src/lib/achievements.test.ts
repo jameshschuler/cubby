@@ -1,4 +1,4 @@
-import { getAchievementStatuses } from '@/lib/achievements';
+import { getNewlyUnlocked, getAchievementStatuses } from '@/lib/achievements';
 import type { AppData } from '@/types/app-data';
 
 type AppDataOverrides = Omit<Partial<AppData>, 'settings'> & {
@@ -660,5 +660,22 @@ describe('getAchievementStatuses', () => {
     const statuses = getAchievementStatuses(data);
 
     expect(statuses['all-secret-achievements']).toBe(false);
+  });
+});
+
+describe('getNewlyUnlocked', () => {
+  it('lists achievements earned since the previous check', () => {
+    const previous = getAchievementStatuses(buildData());
+    const current = { ...previous, 'first-goal': true, 'logo-tap': true };
+
+    expect(getNewlyUnlocked(previous, current)).toEqual(['first-goal', 'logo-tap']);
+  });
+
+  it('ignores achievements that were already earned or were lost', () => {
+    const previous = { ...getAchievementStatuses(buildData()), 'first-goal': true };
+    const current = { ...previous, 'first-goal': false };
+
+    expect(getNewlyUnlocked(previous, previous)).toEqual([]);
+    expect(getNewlyUnlocked(previous, current)).toEqual([]);
   });
 });

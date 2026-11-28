@@ -180,7 +180,7 @@ describe('New goal', () => {
 
 describe('New goal on a phone', () => {
   let isMobile = true;
-  const widthListeners = new Set<() => void>();
+  const widthListeners = new Set<(event: { matches: boolean }) => void>();
 
   beforeEach(async () => {
     await repository.reset();
@@ -193,8 +193,9 @@ describe('New goal on a phone', () => {
             return isMobile;
           },
           media: query,
-          addEventListener: (_type: string, listener: () => void) => widthListeners.add(listener),
-          removeEventListener: (_type: string, listener: () => void) =>
+          addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
+            widthListeners.add(listener),
+          removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) =>
             widthListeners.delete(listener),
         }) as unknown as MediaQueryList
     );
@@ -236,7 +237,7 @@ describe('New goal on a phone', () => {
 
     act(() => {
       isMobile = false;
-      widthListeners.forEach((listener) => listener());
+      widthListeners.forEach((listener) => listener({ matches: isMobile }));
     });
 
     expect(await screen.findByRole('heading', { name: 'New goal' })).toBeInTheDocument();

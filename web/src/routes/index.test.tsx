@@ -79,7 +79,8 @@ describe('Home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(within(screen.getByRole('list')).getByText('25% complete')).toBeInTheDocument();
+    const goal = screen.getByRole('heading', { name: 'Emergency fund' }).closest('li')!;
+    expect(within(goal).getByText('25% complete')).toBeInTheDocument();
   });
 
   it('starts each contribution update from the saved amount', async () => {

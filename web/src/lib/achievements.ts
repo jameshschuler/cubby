@@ -172,3 +172,10 @@ export function getAchievementStatuses(data: AppData): AchievementStatusMap {
     'all-secret-achievements': hasAllSecretAchievements,
   };
 }
+
+export function getNewlyUnlocked(
+  previous: AchievementStatusMap,
+  current: AchievementStatusMap
+): AchievementId[] {
+  return (Object.keys(current) as AchievementId[]).filter((id) => current[id] && !previous[id]);
+}

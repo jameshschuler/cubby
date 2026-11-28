@@ -1,4 +1,9 @@
-import { formatCurrency, formatPercent, formatUpdatedDate } from '@/lib/formatters';
+import {
+  formatCompactCurrency,
+  formatCurrency,
+  formatPercent,
+  formatUpdatedDate,
+} from '@/lib/formatters';
 
 describe('formatCurrency', () => {
   it.each([
@@ -27,5 +32,16 @@ describe('formatUpdatedDate', () => {
 
   it('includes the year for older dates', () => {
     expect(formatUpdatedDate(new Date(2025, 2, 4).toISOString(), now)).toContain('2025');
+  });
+});
+
+describe('formatCompactCurrency', () => {
+  it.each([
+    [0, '$0'],
+    [950, '$950'],
+    [1500, '$1.5K'],
+    [2_000_000, '$2M'],
+  ])('formats %d as %s', (amount, expected) => {
+    expect(formatCompactCurrency(amount)).toBe(expected);
   });
 });

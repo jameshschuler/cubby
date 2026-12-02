@@ -1,95 +1,224 @@
-import { createGoal } from '@/test/factories';
-import type { GoalInput } from '@/lib/app-data-updates';
-import { createLocalRepository } from '@/lib/repository';
-import { type AppDataStorage, createAppDataStorage, defaultData } from '@/lib/storage';
+import { onlineManager } from '@tanstack/react-query';
+
+import { offlineCopy } from '@/lib/offline-copy';
+import { type GoalInput, repository } from '@/lib/repository';
+import { fakeApiFetch } from '@/test/fake-api';
 
 const goalInput: GoalInput = {
   name: 'Emergency fund',
-  nickname: '',
-  origin: '',
-  targetAmount: 2500,
-  isRecurring: false,
-  recurringState: 'month',
+  institution: 'Ally',
+  accountType: 'hysa',
+  targetAmount: 2500.5,
+  isRecurring: true,
+  period: 'month',
+  autoContributionAmount: 200,
+  autoContributionDay: '15',
 };
 
-function createTestRepository() {
-  const storage = createAppDataStorage(`test-${crypto.randomUUID()}`);
-  return { storage, repository: createLocalRepository(storage) };
+function spyOnRequests() {
+  const fetchSpy = vi.fn(fakeApiFetch);
+  vi.stubGlobal('fetch', fetchSpy);
+  return (index: number) => {
+    const [url, init] = fetchSpy.mock.calls[index];
+    return {
+      url: new URL(url.toString()),
+      method: init?.method ?? 'GET',
+      body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    };
+  };
 }
 
-describe('createLocalRepository', () => {
-  it('saves each change and returns the updated data', async () => {
-    const { storage, repository } = createTestRepository();
-
-    const data = await repository.addGoal(goalInput);
-
-    expect(data.goals).toHaveLength(1);
-    await expect(storage.load()).resolves.toEqual(data);
+describe('repository', () => {
+  beforeEach(async () => {
+    await repository.reset();
   });
 
-  it('keeps every change when several happen at once', async () => {
-    const { repository } = createTestRepository();
+  it('sends money in cents and reads it back in dollars', async () => {
+    const request = spyOnRequests();
 
-    await Promise.all([
-      repository.addGoal({ ...goalInput, name: 'First' }),
-      repository.addGoal({ ...goalInput, name: 'Second' }),
-      repository.registerLogoTap(),
-    ]);
-
+    await repository.addGoal(goalInput);
     const data = await repository.load();
-    expect(data.goals.map((goal) => goal.name).sort()).toEqual(['First', 'Second']);
-    expect(data.settings.logoTapCount).toBe(1);
+
+    expect(request(0).body).toMatchObject({ targetCents: 250050, autoContributionCents: 20000 });
+    expect(data.goals[0]).toMatchObject({ targetAmount: 2500.5, autoContributionAmount: 200 });
   });
 
-  it('records and saves automatic contributions that came due when loading', async () => {
-    const { storage, repository } = createTestRepository();
-    await storage.save({
-      ...defaultData,
-      goals: [
-        createGoal({
-          id: 'goal-1',
-          isRecurring: true,
-          recurringState: 'month',
-          autoContributionAmount: 100,
-          autoContributionAnchor: '1',
-          autoContributionStartAt: new Date(2026, 0, 1).toISOString(),
-          createdAt: new Date(2026, 0, 1).toISOString(),
-        }),
-      ],
+  it('sends empty optional fields as null and reads them back as missing', async () => {
+    const request = spyOnRequests();
+
+    await repository.addGoal({
+      name: 'New laptop',
+      institution: '',
+      targetAmount: 1800,
+      isRecurring: false,
+      period: 'month',
     });
 
+    expect(request(0).body).toMatchObject({
+      accountType: null,
+      autoContributionCents: null,
+      autoContributionDay: null,
+    });
     const data = await repository.load();
-
-    expect(data.progressEvents.length).toBeGreaterThan(0);
-    expect(data.progressEvents.every((event) => event.source === 'automatic')).toBe(true);
-    await expect(storage.load()).resolves.toEqual(data);
+    expect(data.goals[0].accountType).toBeUndefined();
+    expect(data.goals[0].autoContributionAmount).toBeUndefined();
   });
 
-  it('updates only the given settings', async () => {
-    const { repository } = createTestRepository();
+  it("sends the user's time zone with changes that depend on what came due", async () => {
+    await repository.addGoal(goalInput);
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-    const data = await repository.updateSettings({ incomeAmount: 4200 });
+    await repository.updateGoal({ goalId: goals[0].id, input: goalInput });
+    await repository.replaceGoalProgress({
+      goalId: goals[0].id,
+      amount: 300,
+      view: 'month',
+      anchorDate: new Date(),
+    });
 
-    expect(data.settings).toEqual({ ...defaultData.settings, incomeAmount: 4200 });
+    expect(request(0).url.searchParams.get('timeZone')).toBe(timeZone);
+    expect(request(1).url.searchParams.get('timeZone')).toBe(timeZone);
+  });
+
+  it("loads in the user's time zone", async () => {
+    const request = spyOnRequests();
+
+    await repository.load();
+
+    expect(request(0).url.searchParams.get('timeZone')).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone
+    );
+  });
+
+  it('marks onboarding done when the first goal is added', async () => {
+    await repository.addGoal(goalInput);
+
+    expect((await repository.load()).settings.hasCompletedOnboarding).toBe(true);
+  });
+
+  it('sends only the settings that change, with the rate in basis points', async () => {
+    const request = spyOnRequests();
+
+    await repository.updateSettings({ targetSavingsRate: 0.2, incomeAmount: 5000 });
+
+    expect(request(0).body).toEqual({ targetRateBps: 2000, incomeCents: 500000 });
+    expect((await repository.load()).settings).toMatchObject({
+      targetSavingsRate: 0.2,
+      incomeAmount: 5000,
+    });
+  });
+
+  it('replaces progress within the viewed period', async () => {
+    await repository.addGoal(goalInput);
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+    const anchorDate = new Date(2026, 10, 18);
+
+    await repository.replaceGoalProgress({
+      goalId: goals[0].id,
+      amount: 300,
+      view: 'month',
+      anchorDate,
+    });
+
+    expect(request(0).body).toEqual({
+      amountCents: 30000,
+      eventDate: new Date(2026, 10, 1, 12).toISOString(),
+      from: new Date(2026, 10, 1).toISOString(),
+      to: new Date(2026, 11, 1).toISOString(),
+    });
+  });
+
+  it('replaces all of a one-time goal’s progress', async () => {
+    await repository.addGoal({ ...goalInput, isRecurring: false });
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+
+    await repository.replaceGoalProgress({
+      goalId: goals[0].id,
+      amount: 300,
+      view: 'one-time',
+      anchorDate: new Date(),
+    });
+
+    expect(request(0).body).not.toHaveProperty('from');
+    expect(request(0).body).not.toHaveProperty('to');
+  });
+
+  it.each([
+    [true, 'false'],
+    [false, 'true'],
+  ])('asks to keep history when removeAssociatedData is %s', async (removeAssociatedData, keep) => {
+    await repository.addGoal(goalInput);
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+
+    await repository.deleteGoal({ goalId: goals[0].id, removeAssociatedData });
+
+    expect(request(0).url.searchParams.get('keepHistory')).toBe(keep);
   });
 
   it('erases all data', async () => {
-    const { repository } = createTestRepository();
     await repository.addGoal(goalInput);
 
-    await expect(repository.reset()).resolves.toEqual(defaultData);
-    await expect(repository.load()).resolves.toEqual(defaultData);
+    await repository.reset();
+    const data = await repository.load();
+
+    expect(data.goals).toEqual([]);
+    expect(data.settings.hasCompletedOnboarding).toBe(false);
   });
 
-  it('never saves over stored data when loading fails', async () => {
-    const save = vi.fn<AppDataStorage['save']>();
-    const repository = createLocalRepository({
-      load: () => Promise.reject(new Error('storage unavailable')),
-      save,
-      clear: vi.fn(),
+  describe('offline', () => {
+    const goOffline = () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      onlineManager.setOnline(false);
+    };
+
+    async function loadAndKeepCopy() {
+      await repository.addGoal(goalInput);
+      const loaded = await repository.load();
+      await vi.waitFor(async () => expect(await offlineCopy.read()).toEqual(loaded));
+      return loaded;
+    }
+
+    afterEach(() => {
+      onlineManager.setOnline(true);
     });
 
-    await expect(repository.addGoal(goalInput)).rejects.toThrow('storage unavailable');
-    expect(save).not.toHaveBeenCalled();
+    it('keeps a copy of the last data it loaded', async () => {
+      await loadAndKeepCopy();
+    });
+
+    it('shows the copy while the device is offline', async () => {
+      const loaded = await loadAndKeepCopy();
+      goOffline();
+
+      await expect(repository.load()).resolves.toEqual(loaded);
+    });
+
+    it('fails when there is no copy yet', async () => {
+      goOffline();
+
+      await expect(repository.load()).rejects.toThrow('Failed to fetch');
+    });
+
+    it.each([
+      ['an error from the API', Response.json({ error: 'internal server error' }, { status: 500 })],
+      ['a page that is not JSON', new Response('<!doctype html>', { status: 200 })],
+    ])('fails on %s while online instead of showing the copy', async (_name, response) => {
+      await loadAndKeepCopy();
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+
+      await expect(repository.load()).rejects.toThrow();
+    });
+
+    it('fails changes while offline', async () => {
+      await loadAndKeepCopy();
+      goOffline();
+
+      await expect(repository.addGoal(goalInput)).rejects.toThrow('Failed to fetch');
+    });
   });
 });

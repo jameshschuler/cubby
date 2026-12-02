@@ -1,7 +1,7 @@
 import { getExportFileName, getIncomeSummary, parseSavingsRate } from '@/lib/settings';
-import { defaultData } from '@/lib/storage';
+import { createSettings } from '@/test/factories';
 
-const settings = defaultData.settings;
+const settings = createSettings();
 
 describe('getIncomeSummary', () => {
   it('shows the amount and frequency', () => {

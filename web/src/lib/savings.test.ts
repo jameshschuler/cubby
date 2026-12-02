@@ -1,8 +1,8 @@
 import { getSavingsTargetLabel, getSavingsTargetSummary } from '@/lib/savings';
-import { defaultData } from '@/lib/storage';
+import { createSettings } from '@/test/factories';
 
 describe('getSavingsTargetLabel', () => {
-  const settings = defaultData.settings;
+  const settings = createSettings();
 
   it('describes a savings rate target', () => {
     expect(getSavingsTargetLabel({ ...settings, targetSavingsRate: 0.2 })).toBe(
@@ -33,7 +33,7 @@ describe('getSavingsTargetLabel', () => {
 });
 
 describe('getSavingsTargetSummary', () => {
-  const settings = defaultData.settings;
+  const settings = createSettings();
 
   it.each([
     [{ targetSavingsRate: 0.2 }, '20% savings rate'],

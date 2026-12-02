@@ -1,8 +1,10 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { repository } from '@/lib/repository';
 import { getExportFileName } from '@/lib/settings';
+import { existingAccountEmail, takenEmail, testCode } from '@/test/fake-auth';
 import { renderApp } from '@/test/render-app';
 
 async function openDialog(button: string) {
@@ -104,11 +106,10 @@ describe('Settings', () => {
   it('erases all data after confirming and returns home', async () => {
     await repository.addGoal({
       name: 'Emergency fund',
-      nickname: '',
-      origin: '',
+      institution: '',
       targetAmount: 1000,
       isRecurring: false,
-      recurringState: 'month',
+      period: 'month',
     });
     renderApp('/settings');
 
@@ -160,5 +161,150 @@ describe('Settings', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     finishReset();
     expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+  });
+});
+
+describe('Settings account', () => {
+  beforeEach(async () => {
+    await repository.reset();
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  async function sendCode(dialog: HTMLElement, email: string) {
+    await userEvent.type(within(dialog).getByLabelText('Email'), email);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send code' }));
+  }
+
+  async function enterCode(dialog: HTMLElement, code: string, button: string) {
+    await userEvent.type(await within(dialog).findByLabelText('Code'), code);
+    await userEvent.click(within(dialog).getByRole('button', { name: button }));
+  }
+
+  it('opens while offline', async () => {
+    await repository.load();
+    onlineManager.setOnline(false);
+
+    renderApp('/settings');
+
+    expect(await screen.findByRole('button', { name: 'Add email' })).toBeInTheDocument();
+  });
+
+  it('adds an email to a guest account and keeps its goals', async () => {
+    await repository.addGoal({
+      name: 'Emergency fund',
+      institution: 'Ally',
+      targetAmount: 2500,
+      isRecurring: true,
+      period: 'month',
+    });
+    renderApp('/settings');
+    const dialog = await openDialog('Add email');
+
+    await sendCode(dialog, 'alex@example.com');
+    expect(
+      await within(dialog).findByText('We sent a code to alex@example.com.')
+    ).toBeInTheDocument();
+    await enterCode(dialog, testCode, 'Add email');
+
+    expect(await screen.findByText('Signed in as alex@example.com')).toBeInTheDocument();
+    expect((await repository.load()).goals).toHaveLength(1);
+  });
+
+  it('says when a code is wrong', async () => {
+    renderApp('/settings');
+    const dialog = await openDialog('Add email');
+
+    await sendCode(dialog, 'alex@example.com');
+    await enterCode(dialog, '654321', 'Add email');
+
+    expect(
+      await within(dialog).findByText(
+        'That code is wrong or has expired. Check it, or send a new one.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('checks the email and code before sending them', async () => {
+    renderApp('/settings');
+    const dialog = await openDialog('Add email');
+
+    await sendCode(dialog, 'alex');
+    expect(within(dialog).getByText('Enter an email address.')).toBeInTheDocument();
+
+    await userEvent.clear(within(dialog).getByLabelText('Email'));
+    await sendCode(dialog, 'alex@example.com');
+    await enterCode(dialog, '12', 'Add email');
+    expect(within(dialog).getByText('Enter the code from the email.')).toBeInTheDocument();
+  });
+
+  it('points to signing in when the email already has an account', async () => {
+    renderApp('/settings');
+    const dialog = await openDialog('Add email');
+
+    await sendCode(dialog, takenEmail);
+
+    expect(
+      await within(dialog).findByText('That email already has an account. Sign in with it instead.')
+    ).toBeInTheDocument();
+  });
+
+  it('signs in to an existing account and starts again from Home', async () => {
+    await repository.addGoal({
+      name: 'Guest goal',
+      institution: '',
+      targetAmount: 100,
+      isRecurring: false,
+      period: 'month',
+    });
+    const { router } = renderApp('/settings');
+    const dialog = await openDialog('Sign in');
+    expect(dialog).toHaveTextContent("Goals you made here as a guest won't move to your account.");
+
+    await sendCode(dialog, existingAccountEmail);
+    await enterCode(dialog, testCode, 'Sign in');
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+    expect(screen.queryByText('Guest goal')).not.toBeInTheDocument();
+    await router.navigate({ to: '/settings' });
+    expect(await screen.findByText(`Signed in as ${existingAccountEmail}`)).toBeInTheDocument();
+  });
+
+  it('says when no account uses the email', async () => {
+    renderApp('/settings');
+    const dialog = await openDialog('Sign in');
+
+    await sendCode(dialog, 'nobody@example.com');
+
+    expect(
+      await within(dialog).findByText(
+        'No account uses that email. Add it to this guest account instead.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('signs out and starts again as a guest', async () => {
+    await repository.addGoal({
+      name: 'Rainy day fund',
+      institution: '',
+      targetAmount: 100,
+      isRecurring: false,
+      period: 'month',
+    });
+    const { router } = renderApp('/settings');
+    const dialog = await openDialog('Add email');
+    await sendCode(dialog, 'alex@example.com');
+    await enterCode(dialog, testCode, 'Add email');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+    expect(screen.queryByText('Rainy day fund')).not.toBeInTheDocument();
+    await router.navigate({ to: '/settings' });
+    expect(await screen.findByRole('button', { name: 'Add email' })).toBeInTheDocument();
   });
 });

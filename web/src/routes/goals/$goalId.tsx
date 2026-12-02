@@ -37,7 +37,7 @@ function EditGoalPage() {
           hasSaveError={updateGoal.isError}
           onSubmit={(values) =>
             updateGoal.mutate(
-              { goalId, input: toGoalInput(values, goal.nickname) },
+              { goalId, input: toGoalInput(values) },
               { onSuccess: () => navigate({ to: '/goals' }) }
             )
           }

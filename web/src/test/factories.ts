@@ -1,4 +1,4 @@
-import type { Goal, ProgressEvent } from '@/types/app-data';
+import type { AppData, Goal, ProgressEvent, UserSettings } from '@/types/app-data';
 
 export function createGoal(overrides: Partial<Goal> = {}): Goal {
   const now = new Date().toISOString();
@@ -7,13 +7,10 @@ export function createGoal(overrides: Partial<Goal> = {}): Goal {
   return {
     id: `goal-${now}`,
     name: 'Goal',
-    nickname: '',
-    origin: '',
-    cadence: 'monthly',
+    institution: '',
     isRecurring: false,
-    recurringState: 'month',
+    period: 'month',
     targetAmount: 100,
-    autoContributionStartAt: createdAt,
     createdAt,
     updatedAt: now,
     ...overrides,
@@ -32,4 +29,21 @@ export function createProgressEvent(overrides: Partial<ProgressEvent> = {}): Pro
     createdAt: now,
     ...overrides,
   };
+}
+
+export function createSettings(overrides: Partial<UserSettings> = {}): UserSettings {
+  return {
+    targetSavingsRate: 0.15,
+    savingsTargetMode: 'rate',
+    yearlySavingsGoalAmount: 0,
+    incomeAmount: 0,
+    incomeFrequency: 'monthly',
+    hasCompletedOnboarding: false,
+    logoTapCount: 0,
+    ...overrides,
+  };
+}
+
+export function createAppData(overrides: Partial<AppData> = {}): AppData {
+  return { goals: [], progressEvents: [], settings: createSettings(), ...overrides };
 }

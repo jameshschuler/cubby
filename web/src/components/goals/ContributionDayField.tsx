@@ -7,25 +7,25 @@ import {
 import { OptionSelect } from '@/components/goals/OptionSelect';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useGoalFormContext } from '@/contexts/goal-form-context';
-import { getDaysInAnchorMonth } from '@/lib/automatic-contributions';
+import { getDaysInContributionMonth } from '@/lib/contribution-day';
 
 export function ContributionDayField() {
   const { values, errors, setValues } = useGoalFormContext();
-  const anchor = values.autoContributionAnchor;
-  const setAnchor = (autoContributionAnchor: string) => setValues({ autoContributionAnchor });
+  const anchor = values.autoContributionDay;
+  const setAnchor = (autoContributionDay: string) => setValues({ autoContributionDay });
   const [anchorMonth, anchorDay] = anchor.split('-');
-  const daysInMonth = getDaysInAnchorMonth(Number(anchorMonth));
+  const daysInMonth = getDaysInContributionMonth(Number(anchorMonth));
 
   const selectMonth = (month: string) => {
-    const lastDay = getDaysInAnchorMonth(Number(month));
+    const lastDay = getDaysInContributionMonth(Number(month));
     const day = Math.min(Number(anchorDay), lastDay);
     setAnchor(`${month}-${String(day).padStart(2, '0')}`);
   };
 
   return (
-    <Field data-invalid={Boolean(errors.autoContributionAnchor)}>
+    <Field data-invalid={Boolean(errors.autoContributionDay)}>
       <FieldLabel htmlFor="contribution-day">Contribution day</FieldLabel>
-      {values.recurringState === 'week' && (
+      {values.period === 'week' && (
         <OptionSelect
           id="contribution-day"
           value={anchor}
@@ -33,7 +33,7 @@ export function ContributionDayField() {
           onValueChange={(day) => day && setAnchor(day)}
         />
       )}
-      {values.recurringState === 'month' && (
+      {values.period === 'month' && (
         <OptionSelect
           id="contribution-day"
           value={anchor}
@@ -41,7 +41,7 @@ export function ContributionDayField() {
           onValueChange={(day) => day && setAnchor(day)}
         />
       )}
-      {values.recurringState === 'year' && (
+      {values.period === 'year' && (
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
           <OptionSelect
             id="contribution-day"
@@ -61,7 +61,7 @@ export function ContributionDayField() {
           />
         </div>
       )}
-      <FieldError>{errors.autoContributionAnchor}</FieldError>
+      <FieldError>{errors.autoContributionDay}</FieldError>
     </Field>
   );
 }

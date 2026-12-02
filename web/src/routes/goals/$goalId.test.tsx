@@ -1,19 +1,18 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 
 const goalInput: GoalInput = {
   name: 'Emergency fund',
-  nickname: 'Rainy day',
-  origin: '',
+  institution: '',
   targetAmount: 2500,
   isRecurring: true,
-  recurringState: 'month',
+  period: 'month',
   autoContributionAmount: 200,
-  autoContributionAnchor: '15',
+  autoContributionDay: '15',
 };
 
 describe('Edit goal', () => {
@@ -22,7 +21,8 @@ describe('Edit goal', () => {
   });
 
   it('fills the form and saves changes', async () => {
-    const [goal] = (await repository.addGoal(goalInput)).goals;
+    await repository.addGoal(goalInput);
+    const [goal] = (await repository.load()).goals;
     renderApp(`/goals/${goal.id}`);
 
     const name = await screen.findByLabelText('Account name');
@@ -37,13 +37,12 @@ describe('Edit goal', () => {
     expect(await screen.findByRole('heading', { name: 'Rainy day fund' })).toBeInTheDocument();
     expect((await repository.load()).goals[0]).toMatchObject({
       name: 'Rainy day fund',
-      nickname: 'Rainy day',
-      autoContributionStartAt: goal.autoContributionStartAt,
     });
   });
 
   it('turns off the scheduled contribution', async () => {
-    const [goal] = (await repository.addGoal(goalInput)).goals;
+    await repository.addGoal(goalInput);
+    const [goal] = (await repository.load()).goals;
     renderApp(`/goals/${goal.id}`);
 
     await userEvent.click(
@@ -54,7 +53,7 @@ describe('Edit goal', () => {
     await screen.findByRole('heading', { name: 'Goals' });
     expect((await repository.load()).goals[0]).toMatchObject({
       autoContributionAmount: undefined,
-      autoContributionAnchor: undefined,
+      autoContributionDay: undefined,
     });
   });
 

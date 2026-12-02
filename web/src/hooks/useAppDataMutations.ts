@@ -2,43 +2,45 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { appDataQuery } from '@/lib/queries';
 import { repository } from '@/lib/repository';
-import type { AppData } from '@/types/app-data';
-
-function useCacheAppData() {
+// Changes need the API. Offline they fail straight away instead of waiting to reconnect. Once one
+// is saved, the data reloads before the mutation finishes, so forms close on the updated screen.
+function useAppDataMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
   const queryClient = useQueryClient();
-  return (data: AppData) => {
-    queryClient.setQueryData(appDataQuery.queryKey, data);
-  };
+  return useMutation({
+    mutationFn,
+    networkMode: 'always',
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: appDataQuery.queryKey }),
+  });
 }
 
 export function useAddGoal() {
-  return useMutation({ mutationFn: repository.addGoal, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.addGoal);
 }
 
 export function useUpdateGoal() {
-  return useMutation({ mutationFn: repository.updateGoal, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.updateGoal);
 }
 
 export function useDeleteGoal() {
-  return useMutation({ mutationFn: repository.deleteGoal, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.deleteGoal);
 }
 
 export function useAddProgress() {
-  return useMutation({ mutationFn: repository.addProgress, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.addProgress);
 }
 
 export function useReplaceGoalProgress() {
-  return useMutation({ mutationFn: repository.replaceGoalProgress, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.replaceGoalProgress);
 }
 
 export function useUpdateSettings() {
-  return useMutation({ mutationFn: repository.updateSettings, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.updateSettings);
 }
 
 export function useRegisterLogoTap() {
-  return useMutation({ mutationFn: repository.registerLogoTap, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.registerLogoTap);
 }
 
 export function useResetAppData() {
-  return useMutation({ mutationFn: repository.reset, onSuccess: useCacheAppData() });
+  return useAppDataMutation(repository.reset);
 }

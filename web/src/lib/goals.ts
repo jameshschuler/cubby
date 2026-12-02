@@ -56,7 +56,7 @@ export function getGoalsForView(goals: Goal[], view: GoalDisplayFilter): Goal[] 
     return goals.filter((goal) => !goal.isRecurring);
   }
 
-  return goals.filter((goal) => goal.isRecurring && goal.recurringState === view);
+  return goals.filter((goal) => goal.isRecurring && goal.period === view);
 }
 
 export function getDisplayedGoalProgress(
@@ -120,7 +120,7 @@ export function getGoalScheduleLabel(goal: Goal): string {
     return 'One-time';
   }
 
-  const period = periodNames[goal.recurringState];
+  const period = periodNames[goal.period];
   if (goal.autoContributionAmount) {
     return `${formatCurrency(goal.autoContributionAmount)} / ${period} scheduled`;
   }

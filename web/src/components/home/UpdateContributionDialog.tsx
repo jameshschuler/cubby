@@ -4,7 +4,7 @@ import { useHomeContext } from '@/contexts/home-context';
 
 export function UpdateContributionDialog() {
   const { editingRow, isEditing, editingSession, periodLabel, stopEditing } = useHomeContext();
-  const goalName = editingRow ? editingRow.goal.nickname || editingRow.goal.name : '';
+  const goalName = editingRow ? editingRow.goal.name : '';
 
   return (
     <ResponsiveDialog

@@ -1,21 +1,21 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 
 const goalInput: GoalInput = {
   name: 'Vacation',
-  nickname: '',
-  origin: 'bonus',
+  institution: 'bonus',
   targetAmount: 1200,
   isRecurring: false,
-  recurringState: 'month',
+  period: 'month',
 };
 
 async function addGoalWithProgress() {
-  const [goal] = (await repository.addGoal(goalInput)).goals;
+  await repository.addGoal(goalInput);
+  const [goal] = (await repository.load()).goals;
   await repository.addProgress({
     goalId: goal.id,
     amount: 300,
@@ -91,9 +91,9 @@ describe('Goals', () => {
   });
 
   it('groups goals by institution', async () => {
-    await repository.addGoal({ ...goalInput, name: 'Brokerage', origin: 'Fidelity' });
-    await repository.addGoal({ ...goalInput, name: 'Savings', origin: 'Ally' });
-    await repository.addGoal({ ...goalInput, name: 'Cash', origin: '' });
+    await repository.addGoal({ ...goalInput, name: 'Brokerage', institution: 'Fidelity' });
+    await repository.addGoal({ ...goalInput, name: 'Savings', institution: 'Ally' });
+    await repository.addGoal({ ...goalInput, name: 'Cash', institution: '' });
     renderApp('/goals');
 
     await screen.findByRole('heading', { name: 'Brokerage' });

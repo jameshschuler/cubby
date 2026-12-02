@@ -1,4 +1,3 @@
-import { defaultData } from '@/lib/storage';
 import {
   getEventsInYear,
   getGoalName,
@@ -9,13 +8,13 @@ import {
   getYearTotals,
   isCurrentYear,
 } from '@/lib/stats';
-import { createGoal, createProgressEvent } from '@/test/factories';
+import { createAppData, createGoal, createProgressEvent } from '@/test/factories';
 
 const event = (id: string, goalId: string, amount: number, year: number, month: number) =>
   createProgressEvent({ id, goalId, amount, eventDate: new Date(year, month, 10).toISOString() });
 
 const data = {
-  ...defaultData,
+  ...createAppData(),
   goals: [createGoal({ id: 'fund', name: 'Emergency fund' })],
   progressEvents: [
     event('a', 'fund', 100, 2025, 11),

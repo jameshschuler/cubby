@@ -5,3 +5,11 @@
 git-backups/
 cubby-inner-history*.bundle
 coverage/
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+api/bin/

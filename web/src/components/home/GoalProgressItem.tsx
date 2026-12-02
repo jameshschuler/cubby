@@ -15,21 +15,20 @@ import {
 
 export function GoalProgressItem({ goal, progress }: GoalProgressRow) {
   const { startEditing } = useHomeContext();
-  const name = goal.nickname || goal.name;
-  const accountTypeTag = getAccountTypeTag(goal, name);
+  const accountTypeTag = getAccountTypeTag(goal, goal.name);
   const percent = getProgressPercent(progress, goal.targetAmount);
 
   return (
     <li className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h4 className="truncate font-medium">{name}</h4>
+          <h4 className="truncate font-medium">{goal.name}</h4>
           {accountTypeTag && <Badge variant="secondary">{accountTypeTag}</Badge>}
         </div>
         <Button
           variant="outline"
           size="icon-sm"
-          aria-label={`Update contribution for ${name}`}
+          aria-label={`Update contribution for ${goal.name}`}
           onClick={() => startEditing(goal.id)}
         >
           <Plus />
@@ -41,7 +40,7 @@ export function GoalProgressItem({ goal, progress }: GoalProgressRow) {
       </p>
       <Progress
         value={Math.min(percent, 100)}
-        aria-label={`${name} progress`}
+        aria-label={`${goal.name} progress`}
         className={getProgressIndicatorClass(percent)}
       />
       <div className="flex justify-between gap-2 text-xs text-muted-foreground">

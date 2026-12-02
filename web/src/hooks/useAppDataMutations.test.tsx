@@ -1,4 +1,9 @@
-import { QueryClient, QueryClientProvider, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Suspense } from 'react';
@@ -23,17 +28,27 @@ function GoalList() {
         onClick={() =>
           addGoal.mutate({
             name: 'Emergency fund',
-            nickname: '',
-            origin: '',
+            institution: '',
             targetAmount: 2500,
             isRecurring: false,
-            recurringState: 'month',
+            period: 'month',
           })
         }
       >
         Add goal
       </button>
+      {addGoal.isError && <p>Couldn't save</p>}
     </>
+  );
+}
+
+function renderGoalList() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Suspense fallback={<p>Loading</p>}>
+        <GoalList />
+      </Suspense>
+    </QueryClientProvider>
   );
 }
 
@@ -42,17 +57,26 @@ describe('useAppDataMutations', () => {
     await repository.reset();
   });
 
-  it('shows the saved change without reloading', async () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <Suspense fallback={<p>Loading</p>}>
-          <GoalList />
-        </Suspense>
-      </QueryClientProvider>
-    );
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('shows the saved change', async () => {
+    renderGoalList();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
 
     expect(await screen.findByRole('listitem')).toHaveTextContent('Emergency fund');
+  });
+
+  it('fails a change straight away while offline', async () => {
+    renderGoalList();
+    const addGoal = await screen.findByRole('button', { name: 'Add goal' });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    onlineManager.setOnline(false);
+
+    await userEvent.click(addGoal);
+
+    expect(await screen.findByText("Couldn't save")).toBeInTheDocument();
   });
 });

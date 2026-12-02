@@ -36,7 +36,7 @@ export function EraseDataSetting() {
   return (
     <SettingsCard
       title="Erase all data"
-      description="Delete every goal, contribution and setting in this browser."
+      description="Delete every goal, contribution and setting in your account."
     >
       <AlertDialog open={open} onOpenChange={handleOpenChange}>
         <AlertDialogTrigger render={<Button variant="destructive" size="sm" />}>
@@ -46,7 +46,7 @@ export function EraseDataSetting() {
           <AlertDialogHeader>
             <AlertDialogTitle>Erase all data?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes every goal, contribution and setting in this browser. Export
+              This permanently deletes every goal, contribution and setting in your account. Export
               your data first if you want a copy.
             </AlertDialogDescription>
           </AlertDialogHeader>

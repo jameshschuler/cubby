@@ -10,8 +10,8 @@ import {
 import { createGoal, createProgressEvent } from '@/test/factories';
 
 describe('getGoalsForView', () => {
-  const weekly = createGoal({ id: 'weekly', isRecurring: true, recurringState: 'week' });
-  const monthly = createGoal({ id: 'monthly', isRecurring: true, recurringState: 'month' });
+  const weekly = createGoal({ id: 'weekly', isRecurring: true, period: 'week' });
+  const monthly = createGoal({ id: 'monthly', isRecurring: true, period: 'month' });
   const oneTime = createGoal({ id: 'one-time', isRecurring: false });
   const goals = [weekly, monthly, oneTime];
 
@@ -89,16 +89,16 @@ describe('getAccountTypeTag', () => {
 describe('groupByInstitution', () => {
   it('groups A–Z ignoring case and spacing, with no institution last', () => {
     const goals = [
-      createGoal({ id: 'a', origin: 'Fidelity' }),
-      createGoal({ id: 'b', origin: '' }),
-      createGoal({ id: 'c', origin: 'ally ' }),
-      createGoal({ id: 'd', origin: 'Ally' }),
-      createGoal({ id: 'e', origin: 'Fidelity  Investments' }),
-      createGoal({ id: 'f', origin: 'fidelity investments' }),
-      createGoal({ id: 'g', origin: 'No institution' }),
+      createGoal({ id: 'a', institution: 'Fidelity' }),
+      createGoal({ id: 'b', institution: '' }),
+      createGoal({ id: 'c', institution: 'ally ' }),
+      createGoal({ id: 'd', institution: 'Ally' }),
+      createGoal({ id: 'e', institution: 'Fidelity  Investments' }),
+      createGoal({ id: 'f', institution: 'fidelity investments' }),
+      createGoal({ id: 'g', institution: 'No institution' }),
     ];
 
-    const groups = groupByInstitution(goals, (goal) => goal.origin);
+    const groups = groupByInstitution(goals, (goal) => goal.institution);
 
     expect(groups.map((group) => [group.label, group.items.map((goal) => goal.id)])).toEqual([
       ['ally', ['c', 'd']],
@@ -117,12 +117,12 @@ describe('groupByInstitution', () => {
 describe('getGoalScheduleLabel', () => {
   it('describes one-time, recurring and scheduled goals', () => {
     expect(getGoalScheduleLabel(createGoal({ isRecurring: false }))).toBe('One-time');
-    expect(getGoalScheduleLabel(createGoal({ isRecurring: true, recurringState: 'week' }))).toBe(
+    expect(getGoalScheduleLabel(createGoal({ isRecurring: true, period: 'week' }))).toBe(
       'Every week'
     );
     expect(
       getGoalScheduleLabel(
-        createGoal({ isRecurring: true, recurringState: 'month', autoContributionAmount: 150 })
+        createGoal({ isRecurring: true, period: 'month', autoContributionAmount: 150 })
       )
     ).toBe('$150 / month scheduled');
   });

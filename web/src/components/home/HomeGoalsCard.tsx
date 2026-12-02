@@ -29,7 +29,7 @@ export function HomeGoalsCard() {
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
-          {groupByInstitution(goalRows, (row) => row.goal.origin).map((group) => (
+          {groupByInstitution(goalRows, (row) => row.goal.institution).map((group) => (
             <section key={group.key} className="flex flex-col gap-2">
               <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
               <ul className="flex flex-col gap-2">

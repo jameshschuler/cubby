@@ -52,5 +52,7 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    unstubGlobals: true,
+    unstubEnvs: true,
   },
 });

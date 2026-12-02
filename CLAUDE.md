@@ -86,7 +86,7 @@ Cubby is a savings goal tracker. `web/` is the React web app and PWA. `api/` is 
 - **Pass `context.Context` first** to anything that does I/O, and never store it in a struct.
 - **Prefer the standard library.** Reach for a dependency only when stdlib clearly falls short.
 - **Tests use the standard `testing` package.** Table-driven tests for many similar cases, `t.Helper()` in helpers, hand-written fakes over mocking libraries, and `go test -race` must pass.
-- **All tables live in the `cubby` schema.** Migrations are goose SQL files in `api/migrations/`, numbered `00001_name.sql`, each with a working `-- +goose Down`. Every new table enables row-level security and revokes all from `anon` and `authenticated`, so only the API can reach it.
+- **All tables live in the `cubby` schema.** Migrations are goose SQL files in `api/migrations/`, numbered `00001_name.sql`, each with a working `-- +goose Down`. Every new table enables row-level security and revokes all from `anon` and `authenticated`, so only the API can reach it. Migrations run as `cubby_api`, which owns only `cubby`: never touch another schema, except foreign keys to `auth.users (id)`.
 - **Money is whole cents.** Store amounts as `bigint` cents and rates as `integer` basis points (15% is `1500`). Convert to and from dollars in one place, never ad hoc.
 - **Database access goes through sqlc.** Write SQL in `api/internal/db/queries/` and run `sqlc generate`. Generated code is never edited by hand.
 
@@ -145,6 +145,6 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 
 ### Misc
 
-- `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. `.github/workflows/api-checks.yml` does the same for `api/`: format, `go mod tidy`, `sqlc diff` (generated code is up to date), lint, test with `-race` and build, plus a migrations job (up, down to zero, back up, a check that every `cubby` table is closed to `anon` and `authenticated`, then the store tests in `internal/db`, which only run when `TEST_DATABASE_URL` is set). There are no git hooks, so run format, lint and tests locally before committing.
+- `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. `.github/workflows/api-checks.yml` does the same for `api/`: format, `go mod tidy`, `sqlc diff` (generated code is up to date), lint, test with `-race` and build, plus a migrations job (up as the admin, `sql/api-role.sql`, then as `cubby_api`: up, the store tests in `internal/db` (which only run when `TEST_DATABASE_URL` is set), down to zero and back up, and a check that every `cubby` table is closed to `anon` and `authenticated`). There are no git hooks, so run format, lint and tests locally before committing.
 - `render.yaml` deploys `web/` to Render as a static site. Render rebuilds on pushes to `main` once the checks pass. Every file is served with `no-cache`, so the HTML and service worker are always re-checked and installed copies pick up new versions; the service worker's own cache keeps repeat loads fast.
 - Security issues/vulnerabilities are never reported in public issue trackers or PRs.

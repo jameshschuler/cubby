@@ -42,8 +42,12 @@ func run() error {
 	defer func() { _ = db.Close() }()
 
 	ctx := context.Background()
-	if _, err := db.ExecContext(ctx, "create schema if not exists cubby"); err != nil {
-		return fmt.Errorf("create schema: %w", err)
+	var hasSchema bool
+	if err := db.QueryRowContext(ctx, "select exists (select from pg_namespace where nspname = 'cubby')").Scan(&hasSchema); err != nil {
+		return fmt.Errorf("check for the cubby schema: %w", err)
+	}
+	if !hasSchema {
+		return errors.New("the cubby schema doesn't exist: run sql/api-role.sql first")
 	}
 
 	locker, err := lock.NewPostgresSessionLocker()

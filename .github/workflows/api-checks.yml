@@ -65,6 +65,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      API_DATABASE_URL: postgres://cubby_api:cubby_api@localhost:5432/postgres?sslmode=disable
     defaults:
       run:
         working-directory: api
@@ -86,13 +87,30 @@ jobs:
           grant usage on schema cubby to anon, authenticated;
           alter default privileges in schema cubby grant all on tables to anon, authenticated;
           SQL
-      - name: Up
+      - name: Up as the admin, like an existing database
         run: go run ./cmd/migrate up
+      - name: Create the API's database login
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          alter role cubby_api password 'cubby_api';
+          alter default privileges for role cubby_api in schema cubby grant all on tables to anon, authenticated;
+          SQL
+      - name: Up as cubby_api
+        run: go run ./cmd/migrate up
+        env:
+          DATABASE_URL: ${{ env.API_DATABASE_URL }}
+      - name: Store tests
+        run: go test -race ./internal/db/
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
       - name: Down to zero and back up
         run: |
           go run ./cmd/migrate reset
           go run ./cmd/migrate up
           go run ./cmd/migrate status
+        env:
+          DATABASE_URL: ${{ env.API_DATABASE_URL }}
       - name: Every cubby table is closed to API roles
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
@@ -105,7 +123,3 @@ jobs:
           join pg_namespace n on n.oid = c.relnamespace
           where n.nspname = 'cubby' and c.relkind in ('r', 'p');
           SQL
-      - name: Store tests
-        run: go test -race ./internal/db/
-        env:
-          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}

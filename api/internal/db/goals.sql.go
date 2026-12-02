@@ -89,37 +89,6 @@ func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (uuid.UU
 	return id, err
 }
 
-const getGoal = `-- name: GetGoal :one
-select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at from cubby.goals
-where id = $1 and user_id = $2
-`
-
-type GetGoalParams struct {
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) GetGoal(ctx context.Context, arg GetGoalParams) (Goal, error) {
-	row := q.db.QueryRow(ctx, getGoal, arg.ID, arg.UserID)
-	var i Goal
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Name,
-		&i.Institution,
-		&i.AccountType,
-		&i.TargetCents,
-		&i.IsRecurring,
-		&i.Period,
-		&i.AutoContributionCents,
-		&i.AutoContributionDay,
-		&i.AutoContributionStartAt,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
 const listGoals = `-- name: ListGoals :many
 select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at from cubby.goals
 where user_id = $1
@@ -161,7 +130,7 @@ func (q *Queries) ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, erro
 }
 
 const lockGoal = `-- name: LockGoal :one
-select id from cubby.goals
+select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at from cubby.goals
 where id = $1 and user_id = $2
 for update
 `
@@ -171,11 +140,25 @@ type LockGoalParams struct {
 	UserID uuid.UUID
 }
 
-func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (uuid.UUID, error) {
+func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (Goal, error) {
 	row := q.db.QueryRow(ctx, lockGoal, arg.ID, arg.UserID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Institution,
+		&i.AccountType,
+		&i.TargetCents,
+		&i.IsRecurring,
+		&i.Period,
+		&i.AutoContributionCents,
+		&i.AutoContributionDay,
+		&i.AutoContributionStartAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updateGoal = `-- name: UpdateGoal :one

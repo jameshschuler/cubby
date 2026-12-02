@@ -3,12 +3,8 @@ select * from cubby.goals
 where user_id = $1
 order by created_at desc, id desc;
 
--- name: GetGoal :one
-select * from cubby.goals
-where id = @id and user_id = @user_id;
-
 -- name: LockGoal :one
-select id from cubby.goals
+select * from cubby.goals
 where id = @id and user_id = @user_id
 for update;
 

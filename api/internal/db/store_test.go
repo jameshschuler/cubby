@@ -118,7 +118,7 @@ func TestRecordAutomaticContributionsSkipsGoalsThatAreGoneOrNotTheUsers(t *testi
 	goal := createMonthlyGoal(t, store, userID)
 	_, otherUser := newTestStore(t)
 	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, false); err != nil {
+	if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	stillThere := createMonthlyGoal(t, store, userID)
@@ -228,7 +228,7 @@ func TestReplaceProgressKeepsScheduledContributions(t *testing.T) {
 	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
 		UserID: userID, GoalID: goal.ID, AmountCents: 50000,
 		EventDate: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), FromDate: &november, ToDate: &december,
-	})
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestReplaceProgressOnAnotherUsersGoal(t *testing.T) {
 
 	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
 		UserID: otherUser, GoalID: goal.ID, AmountCents: 100, EventDate: time.Now(),
-	})
+	}, nil)
 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
@@ -272,7 +272,7 @@ func TestRemoveGoal(t *testing.T) {
 		goal := createMonthlyGoal(t, store, userID)
 		addManual(t, store, userID, goal.ID, 5000, time.Now())
 
-		if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, keepHistory); err != nil {
+		if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, keepHistory, nil); err != nil {
 			t.Fatal(err)
 		}
 
@@ -288,7 +288,7 @@ func TestRemoveGoalThatIsntTheUsers(t *testing.T) {
 	goal := createMonthlyGoal(t, store, userID)
 	_, otherUser := newTestStore(t)
 
-	err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: otherUser}, false)
+	err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: otherUser}, false, nil)
 
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
@@ -355,4 +355,142 @@ func TestDeleteUserData(t *testing.T) {
 	if settingsRows != 0 {
 		t.Fatal("settings left")
 	}
+}
+
+func dueNovember(seen *Goal) DueFunc {
+	return func(goal Goal) (RecordAutomaticContributionsParams, error) {
+		*seen = goal
+		return RecordAutomaticContributionsParams{
+			UserID: goal.UserID, GoalIDs: []uuid.UUID{goal.ID}, AmountsCents: []int64{*goal.AutoContributionCents},
+			EventDates:   []time.Time{time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC)},
+			Periods:      []string{string(goal.Period)},
+			PeriodStarts: []time.Time{time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)},
+		}, nil
+	}
+}
+
+func TestSaveGoalRecordsWhatTheOldScheduleMadeDue(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	var seen Goal
+
+	saved, err := store.SaveGoal(context.Background(), UpdateGoalParams{
+		ID: goal.ID, UserID: userID, Name: goal.Name, TargetCents: goal.TargetCents, IsRecurring: true, Period: PeriodMonth,
+	}, dueNovember(&seen))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if seen.AutoContributionCents == nil || *seen.AutoContributionCents != 20000 {
+		t.Fatalf("due saw %+v, want the schedule from before the change", seen)
+	}
+	if saved.AutoContributionCents != nil {
+		t.Fatalf("saved %+v, want the schedule turned off", saved)
+	}
+	if total, count := progressTotal(t, store, userID); total != 20000 || count != 1 {
+		t.Fatalf("total = %d over %d events, want November's 20000", total, count)
+	}
+}
+
+func TestRemoveGoalKeepingHistoryRecordsWhatCameDue(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	var seen Goal
+
+	if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, true, dueNovember(&seen)); err != nil {
+		t.Fatal(err)
+	}
+
+	if total, count := progressTotal(t, store, userID); total != 20000 || count != 1 {
+		t.Fatalf("total = %d over %d events, want November's contribution kept", total, count)
+	}
+}
+
+func TestChangesToAnotherUsersGoalRecordNothing(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	_, otherUser := newTestStore(t)
+	var seen Goal
+
+	_, err := store.SaveGoal(context.Background(), UpdateGoalParams{
+		ID: goal.ID, UserID: otherUser, Name: "Mine now", TargetCents: 100, Period: PeriodMonth,
+	}, dueNovember(&seen))
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
+	}
+	if seen.ID != uuid.Nil {
+		t.Fatal("due ran for another user's goal")
+	}
+	if _, count := progressTotal(t, store, userID); count != 0 {
+		t.Fatalf("%d events recorded, want none", count)
+	}
+}
+
+func TestReplaceProgressCountsWhatCameDueUnderTheLock(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	var seen Goal
+
+	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
+		UserID: userID, GoalID: goal.ID, AmountCents: 50000,
+		EventDate: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), FromDate: &november, ToDate: &december,
+	}, dueNovember(&seen))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if total, count := progressTotal(t, store, userID); total != 50000 || count != 2 {
+		t.Fatalf("total = %d over %d events, want 50000: November's 20000 scheduled plus 30000 manual", total, count)
+	}
+}
+
+func TestDeleteUserDataWaitsForASaveInProgress(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	ctx := context.Background()
+
+	saving, err := store.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = saving.Rollback(ctx) }()
+	if _, err := store.WithTx(saving).CreateProgressEvent(ctx, CreateProgressEventParams{
+		UserID: userID, GoalID: goal.ID, AmountCents: 5000, EventDate: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	erased := make(chan error, 1)
+	go func() { erased <- store.DeleteUserData(ctx, userID) }()
+	waitForBlockedQuery(t, store)
+	if err := saving.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-erased; err != nil {
+		t.Fatal(err)
+	}
+	if _, count := progressTotal(t, store, userID); count != 0 {
+		t.Fatalf("%d events survived the erase, want none", count)
+	}
+}
+
+func waitForBlockedQuery(t *testing.T, store *Store) {
+	t.Helper()
+	for range 100 {
+		var blocked bool
+		err := store.pool.QueryRow(context.Background(),
+			"select exists (select from pg_stat_activity where wait_event_type = 'Lock')").Scan(&blocked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if blocked {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatal("the erase never waited for the save")
 }

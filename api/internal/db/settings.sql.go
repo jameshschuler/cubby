@@ -11,17 +11,30 @@ import (
 	"github.com/google/uuid"
 )
 
-const deleteUserData = `-- name: DeleteUserData :exec
-with goals as (
-  delete from cubby.goals where goals.user_id = $1
-), events as (
-  delete from cubby.progress_events where progress_events.user_id = $1
-)
-delete from cubby.settings where settings.user_id = $1
+const deleteUserGoals = `-- name: DeleteUserGoals :exec
+delete from cubby.goals where user_id = $1
 `
 
-func (q *Queries) DeleteUserData(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteUserData, userID)
+func (q *Queries) DeleteUserGoals(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserGoals, userID)
+	return err
+}
+
+const deleteUserProgress = `-- name: DeleteUserProgress :exec
+delete from cubby.progress_events where user_id = $1
+`
+
+func (q *Queries) DeleteUserProgress(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserProgress, userID)
+	return err
+}
+
+const deleteUserSettings = `-- name: DeleteUserSettings :exec
+delete from cubby.settings where user_id = $1
+`
+
+func (q *Queries) DeleteUserSettings(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserSettings, userID)
 	return err
 }
 
@@ -46,6 +59,16 @@ func (q *Queries) GetOrCreateSettings(ctx context.Context, userID uuid.UUID) (Se
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const lockUserGoals = `-- name: LockUserGoals :exec
+select id from cubby.goals where user_id = $1 order by id for update
+`
+
+// Locks in id order, like recording contributions does, so the two can't deadlock.
+func (q *Queries) LockUserGoals(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockUserGoals, userID)
+	return err
 }
 
 const registerLogoTap = `-- name: RegisterLogoTap :one

@@ -2,13 +2,11 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/cubby/api/internal/auth"
 	"github.com/jameshschuler/cubby/api/internal/db"
 	"github.com/jameshschuler/cubby/api/internal/httpjson"
@@ -67,22 +65,17 @@ func (s *Server) recordDue(ctx context.Context, userID uuid.UUID, goals []db.Goa
 	return nil
 }
 
-// recordDueForGoal runs before a change to a goal's schedule or progress, so contributions that
-// came due since the last load are counted under the schedule they came due on.
-func (s *Server) recordDueForGoal(r *http.Request, goalID uuid.UUID) error {
+// dueFunc lists what a goal's current schedule has made due in the user's time zone. The store
+// applies it once it holds the goal's lock, so contributions that came due since the last load
+// count under the schedule they came due on.
+func (s *Server) dueFunc(r *http.Request) (db.DueFunc, error) {
 	loc, err := timeZone(r.URL.Query().Get("timeZone"))
 	if err != nil {
-		return err
+		return nil, err
 	}
-	userID := auth.FromContext(r.Context()).ID
-	goal, err := s.store.GetGoal(r.Context(), db.GetGoalParams{ID: goalID, UserID: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return errGoalNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("get goal: %w", err)
-	}
-	return s.recordDue(r.Context(), userID, []db.Goal{goal}, loc)
+	return func(goal db.Goal) (db.RecordAutomaticContributionsParams, error) {
+		return dueContributions(goal.UserID, []db.Goal{goal}, s.now(), loc)
+	}, nil
 }
 
 func timeZone(name string) (*time.Location, error) {

@@ -115,18 +115,16 @@ func TestUpdateGoalNeedsATimeZone(t *testing.T) {
 }
 
 func TestUpdateGoalRecordsWhatCameDueOnTheOldSchedule(t *testing.T) {
-	store := &fakeStore{goals: []db.Goal{scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))}}
+	store := &fakeStore{}
 	srv := newTestServer(t, store)
+	oldSchedule := scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))
 
 	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", `{
 		"name": "Roth IRA", "targetCents": 700000, "isRecurring": true, "period": "month"
 	}`).want(t, http.StatusOK)
 
-	if store.recorded == nil || !slices.Equal(store.recorded.AmountsCents, []int64{58300}) {
-		t.Fatalf("recorded %+v, want November's contribution before the schedule was turned off", store.recorded)
-	}
-	if store.updated == nil {
-		t.Fatal("goal not updated")
+	if got := dueAmounts(t, store.due, oldSchedule); !slices.Equal(got, []int64{58300}) {
+		t.Fatalf("due = %v, want November's contribution before the schedule is turned off", got)
 	}
 }
 
@@ -136,10 +134,11 @@ func TestDeleteGoal(t *testing.T) {
 		status      int
 		keepHistory bool
 	}{
-		{"", http.StatusNoContent, false},
+		{"?timeZone=UTC", http.StatusNoContent, false},
 		{"?keepHistory=true&timeZone=UTC", http.StatusNoContent, true},
-		{"?keepHistory=false", http.StatusNoContent, false},
-		{"?keepHistory=maybe", http.StatusBadRequest, false},
+		{"?keepHistory=false&timeZone=UTC", http.StatusNoContent, false},
+		{"?keepHistory=maybe&timeZone=UTC", http.StatusBadRequest, false},
+		{"?keepHistory=true", http.StatusBadRequest, false},
 	}
 
 	for _, tt := range tests {
@@ -160,18 +159,30 @@ func TestDeleteGoal(t *testing.T) {
 }
 
 func TestDeleteGoalKeepingHistoryRecordsWhatCameDue(t *testing.T) {
-	store := &fakeStore{goals: []db.Goal{scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))}}
+	store := &fakeStore{}
 	srv := newTestServer(t, store)
+	goal := scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))
 
 	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"?keepHistory=true&timeZone=UTC", "").want(t, http.StatusNoContent)
 
-	if store.recorded == nil || !slices.Equal(store.recorded.AmountsCents, []int64{58300}) {
-		t.Fatalf("recorded %+v, want November's contribution kept with the history", store.recorded)
+	if got := dueAmounts(t, store.due, goal); !slices.Equal(got, []int64{58300}) {
+		t.Fatalf("due = %v, want November's contribution kept with the history", got)
+	}
+}
+
+func TestDeleteGoalWithoutHistoryRecordsNothing(t *testing.T) {
+	store := &fakeStore{}
+	srv := newTestServer(t, store)
+
+	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", "").want(t, http.StatusNoContent)
+
+	if store.due != nil {
+		t.Fatal("due function passed for a delete that drops the history")
 	}
 }
 
 func TestDeleteGoalThatIsntTheUsers(t *testing.T) {
 	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
 
-	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String(), "").want(t, http.StatusNotFound)
+	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", "").want(t, http.StatusNotFound)
 }

@@ -19,10 +19,15 @@ insert into cubby.settings (user_id, logo_tap_count) values ($1, 1)
 on conflict (user_id) do update set logo_tap_count = cubby.settings.logo_tap_count + 1
 returning *;
 
--- name: DeleteUserData :exec
-with goals as (
-  delete from cubby.goals where goals.user_id = $1
-), events as (
-  delete from cubby.progress_events where progress_events.user_id = $1
-)
-delete from cubby.settings where settings.user_id = $1;
+-- Locks in id order, like recording contributions does, so the two can't deadlock.
+-- name: LockUserGoals :exec
+select id from cubby.goals where user_id = $1 order by id for update;
+
+-- name: DeleteUserGoals :exec
+delete from cubby.goals where user_id = $1;
+
+-- name: DeleteUserProgress :exec
+delete from cubby.progress_events where user_id = $1;
+
+-- name: DeleteUserSettings :exec
+delete from cubby.settings where user_id = $1;

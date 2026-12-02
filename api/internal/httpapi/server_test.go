@@ -43,6 +43,7 @@ type fakeStore struct {
 	updated       *db.UpdateGoalParams
 	removed       *db.DeleteGoalParams
 	keepHistory   bool
+	due           db.DueFunc
 	newEvent      *db.CreateProgressEventParams
 	recorded      *db.RecordAutomaticContributionsParams
 	replaced      *db.ReplaceProgressParams
@@ -55,26 +56,19 @@ func (f *fakeStore) ListGoals(context.Context, uuid.UUID) ([]db.Goal, error) {
 	return f.goals, f.err
 }
 
-func (f *fakeStore) GetGoal(_ context.Context, arg db.GetGoalParams) (db.Goal, error) {
-	for _, goal := range f.goals {
-		if goal.ID == arg.ID {
-			return goal, f.err
-		}
-	}
-	return db.Goal{ID: arg.ID, UserID: arg.UserID, Period: db.PeriodMonth}, f.err
-}
-
 func (f *fakeStore) CreateGoal(_ context.Context, arg db.CreateGoalParams) (db.Goal, error) {
 	f.created = &arg
 	return db.Goal{ID: goalID, UserID: arg.UserID, Name: arg.Name, Period: arg.Period, TargetCents: arg.TargetCents}, f.err
 }
 
-func (f *fakeStore) UpdateGoal(_ context.Context, arg db.UpdateGoalParams) (db.Goal, error) {
+func (f *fakeStore) SaveGoal(_ context.Context, arg db.UpdateGoalParams, due db.DueFunc) (db.Goal, error) {
+	f.due = due
 	f.updated = &arg
 	return db.Goal{ID: arg.ID, UserID: arg.UserID, Name: arg.Name, Period: arg.Period, TargetCents: arg.TargetCents}, f.err
 }
 
-func (f *fakeStore) RemoveGoal(_ context.Context, arg db.DeleteGoalParams, keepHistory bool) error {
+func (f *fakeStore) RemoveGoal(_ context.Context, arg db.DeleteGoalParams, keepHistory bool, due db.DueFunc) error {
+	f.due = due
 	f.removed = &arg
 	f.keepHistory = keepHistory
 	return f.err
@@ -94,7 +88,8 @@ func (f *fakeStore) RecordAutomaticContributions(_ context.Context, arg db.Recor
 	return f.err
 }
 
-func (f *fakeStore) ReplaceProgress(_ context.Context, arg db.ReplaceProgressParams) error {
+func (f *fakeStore) ReplaceProgress(_ context.Context, arg db.ReplaceProgressParams, due db.DueFunc) error {
+	f.due = due
 	f.replaced = &arg
 	return f.err
 }
@@ -116,6 +111,19 @@ func (f *fakeStore) RegisterLogoTap(context.Context, uuid.UUID) (db.Settings, er
 func (f *fakeStore) DeleteUserData(_ context.Context, userID uuid.UUID) error {
 	f.deletedUser = userID
 	return f.err
+}
+
+// dueAmounts runs the due function a handler gave the store, as the store would under the lock.
+func dueAmounts(t *testing.T, due db.DueFunc, goal db.Goal) []int64 {
+	t.Helper()
+	if due == nil {
+		t.Fatal("no due function passed to the store")
+	}
+	arg, err := due(goal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return arg.AmountsCents
 }
 
 func newTestServer(t *testing.T, store *fakeStore) *httptest.Server {

@@ -54,10 +54,11 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	if err := s.recordDueForGoal(r, goalID); err != nil {
+	due, err := s.dueFunc(r)
+	if err != nil {
 		return err
 	}
-	goal, err := s.store.UpdateGoal(r.Context(), db.UpdateGoalParams{
+	goal, err := s.store.SaveGoal(r.Context(), db.UpdateGoalParams{
 		ID:                    goalID,
 		UserID:                params.UserID,
 		Name:                  params.Name,
@@ -68,7 +69,7 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request) error {
 		Period:                params.Period,
 		AutoContributionCents: params.AutoContributionCents,
 		AutoContributionDay:   params.AutoContributionDay,
-	})
+	}, due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errGoalNotFound
 	}
@@ -90,13 +91,15 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) error {
 			return badRequest("keepHistory must be true or false")
 		}
 	}
-	if keepHistory {
-		if err := s.recordDueForGoal(r, goalID); err != nil {
-			return err
-		}
+	due, err := s.dueFunc(r)
+	if err != nil {
+		return err
+	}
+	if !keepHistory {
+		due = nil
 	}
 	params := db.DeleteGoalParams{ID: goalID, UserID: auth.FromContext(r.Context()).ID}
-	err = s.store.RemoveGoal(r.Context(), params, keepHistory)
+	err = s.store.RemoveGoal(r.Context(), params, keepHistory, due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errGoalNotFound
 	}

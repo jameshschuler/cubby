@@ -71,7 +71,8 @@ func (s *Server) replaceProgress(w http.ResponseWriter, r *http.Request) error {
 	if body.From != nil && (body.EventDate.Before(*body.From) || !body.EventDate.Before(*body.To)) {
 		return badRequest("eventDate must be between from and to")
 	}
-	if err := s.recordDueForGoal(r, goalID); err != nil {
+	due, err := s.dueFunc(r)
+	if err != nil {
 		return err
 	}
 
@@ -82,7 +83,7 @@ func (s *Server) replaceProgress(w http.ResponseWriter, r *http.Request) error {
 		EventDate:   body.EventDate,
 		FromDate:    body.From,
 		ToDate:      body.To,
-	})
+	}, due)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return errGoalNotFound
 	}

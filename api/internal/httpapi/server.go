@@ -19,14 +19,13 @@ type Authenticator interface {
 
 type Store interface {
 	ListGoals(ctx context.Context, userID uuid.UUID) ([]db.Goal, error)
-	GetGoal(ctx context.Context, arg db.GetGoalParams) (db.Goal, error)
 	CreateGoal(ctx context.Context, arg db.CreateGoalParams) (db.Goal, error)
-	UpdateGoal(ctx context.Context, arg db.UpdateGoalParams) (db.Goal, error)
-	RemoveGoal(ctx context.Context, arg db.DeleteGoalParams, keepHistory bool) error
+	SaveGoal(ctx context.Context, arg db.UpdateGoalParams, due db.DueFunc) (db.Goal, error)
+	RemoveGoal(ctx context.Context, arg db.DeleteGoalParams, keepHistory bool, due db.DueFunc) error
 	ListProgressEvents(ctx context.Context, userID uuid.UUID) ([]db.ProgressEvent, error)
 	CreateProgressEvent(ctx context.Context, arg db.CreateProgressEventParams) (db.ProgressEvent, error)
 	RecordAutomaticContributions(ctx context.Context, arg db.RecordAutomaticContributionsParams) error
-	ReplaceProgress(ctx context.Context, arg db.ReplaceProgressParams) error
+	ReplaceProgress(ctx context.Context, arg db.ReplaceProgressParams, due db.DueFunc) error
 	GetOrCreateSettings(ctx context.Context, userID uuid.UUID) (db.Settings, error)
 	SaveSettings(ctx context.Context, arg db.UpdateSettingsParams) (db.Settings, error)
 	RegisterLogoTap(ctx context.Context, userID uuid.UUID) (db.Settings, error)

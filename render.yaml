@@ -1,5 +1,25 @@
 services:
   - type: web
+    name: cubby-api
+    runtime: go
+    plan: free
+    branch: main
+    rootDir: api
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o bin/server ./cmd/server && go build -tags netgo -ldflags '-s -w' -o bin/migrate ./cmd/migrate
+    startCommand: ./bin/migrate up && ./bin/server
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+  - type: web
     name: getcubby
     runtime: static
     rootDir: web
@@ -20,3 +40,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: VITE_API_URL
+        sync: false

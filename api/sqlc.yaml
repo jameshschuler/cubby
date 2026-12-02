@@ -1,0 +1,54 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema:
+      - internal/db/schema
+      - migrations
+    queries: internal/db/queries
+    gen:
+      go:
+        package: db
+        out: internal/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+        emit_enum_valid_method: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: date
+            go_type: time.Time
+          - db_type: date
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+        rename:
+          cubby_goal: Goal
+          cubby_progress_event: ProgressEvent
+          cubby_setting: Settings
+          cubby_period: Period
+          cubby_period_week: PeriodWeek
+          cubby_period_month: PeriodMonth
+          cubby_period_year: PeriodYear
+          cubby_account_type: AccountType
+          cubby_progress_source: ProgressSource
+          cubby_progress_source_manual: ProgressSourceManual
+          cubby_progress_source_automatic: ProgressSourceAutomatic
+          cubby_savings_target_mode: SavingsTargetMode
+          cubby_savings_target_mode_rate: SavingsTargetModeRate
+          cubby_savings_target_mode_yearly_goal: SavingsTargetModeYearlyGoal
+          cubby_income_frequency: IncomeFrequency
+          cubby_income_frequency_monthly: IncomeFrequencyMonthly
+          cubby_income_frequency_yearly: IncomeFrequencyYearly
+          target_rate_bps: TargetRateBPS
+          goal_ids: GoalIDs

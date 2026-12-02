@@ -1,0 +1,203 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jameshschuler/cubby/api/internal/auth"
+	"github.com/jameshschuler/cubby/api/internal/db"
+)
+
+const allowedOrigin = "http://localhost:5173"
+
+var (
+	testUser = auth.User{ID: uuid.MustParse("6f1c2a4e-8d3b-4c5a-9e7f-1a2b3c4d5e6f"), Anonymous: true}
+	goalID   = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
+	eventID  = uuid.MustParse("5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e")
+	testNow  = time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
+)
+
+type fakeAuthenticator struct {
+	user auth.User
+}
+
+func (f fakeAuthenticator) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), f.user)))
+	})
+}
+
+type fakeStore struct {
+	goals         []db.Goal
+	events        []db.ProgressEvent
+	settings      db.Settings
+	err           error
+	created       *db.CreateGoalParams
+	updated       *db.UpdateGoalParams
+	removed       *db.DeleteGoalParams
+	keepHistory   bool
+	newEvent      *db.CreateProgressEventParams
+	recorded      *db.RecordAutomaticContributionsParams
+	replaced      *db.ReplaceProgressParams
+	savedSettings *db.UpdateSettingsParams
+	logoTaps      int
+	deletedUser   uuid.UUID
+}
+
+func (f *fakeStore) ListGoals(context.Context, uuid.UUID) ([]db.Goal, error) {
+	return f.goals, f.err
+}
+
+func (f *fakeStore) CreateGoal(_ context.Context, arg db.CreateGoalParams) (db.Goal, error) {
+	f.created = &arg
+	return db.Goal{ID: goalID, UserID: arg.UserID, Name: arg.Name, Period: arg.Period, TargetCents: arg.TargetCents}, f.err
+}
+
+func (f *fakeStore) UpdateGoal(_ context.Context, arg db.UpdateGoalParams) (db.Goal, error) {
+	f.updated = &arg
+	return db.Goal{ID: arg.ID, UserID: arg.UserID, Name: arg.Name, Period: arg.Period, TargetCents: arg.TargetCents}, f.err
+}
+
+func (f *fakeStore) RemoveGoal(_ context.Context, arg db.DeleteGoalParams, keepHistory bool) error {
+	f.removed = &arg
+	f.keepHistory = keepHistory
+	return f.err
+}
+
+func (f *fakeStore) ListProgressEvents(context.Context, uuid.UUID) ([]db.ProgressEvent, error) {
+	return f.events, f.err
+}
+
+func (f *fakeStore) CreateProgressEvent(_ context.Context, arg db.CreateProgressEventParams) (db.ProgressEvent, error) {
+	f.newEvent = &arg
+	return db.ProgressEvent{ID: eventID, GoalID: arg.GoalID, AmountCents: arg.AmountCents, EventDate: arg.EventDate, Source: db.ProgressSourceManual}, f.err
+}
+
+func (f *fakeStore) RecordAutomaticContributions(_ context.Context, arg db.RecordAutomaticContributionsParams) error {
+	f.recorded = &arg
+	return f.err
+}
+
+func (f *fakeStore) ReplaceProgress(_ context.Context, arg db.ReplaceProgressParams) error {
+	f.replaced = &arg
+	return f.err
+}
+
+func (f *fakeStore) GetOrCreateSettings(context.Context, uuid.UUID) (db.Settings, error) {
+	return f.settings, f.err
+}
+
+func (f *fakeStore) SaveSettings(_ context.Context, arg db.UpdateSettingsParams) (db.Settings, error) {
+	f.savedSettings = &arg
+	return f.settings, f.err
+}
+
+func (f *fakeStore) RegisterLogoTap(context.Context, uuid.UUID) (db.Settings, error) {
+	f.logoTaps++
+	return f.settings, f.err
+}
+
+func (f *fakeStore) DeleteUserData(_ context.Context, userID uuid.UUID) error {
+	f.deletedUser = userID
+	return f.err
+}
+
+func newTestServer(t *testing.T, store *fakeStore) *httptest.Server {
+	t.Helper()
+	now := func() time.Time { return testNow }
+	srv := httptest.NewServer(NewHandler(store, fakeAuthenticator{user: testUser}, []string{allowedOrigin}, now))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type response struct {
+	status int
+	body   string
+}
+
+func send(t *testing.T, srv *httptest.Server, method, path, body string) response {
+	t.Helper()
+	req, err := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response{status: res.StatusCode, body: strings.TrimSpace(string(data))}
+}
+
+func (r response) want(t *testing.T, status int) {
+	t.Helper()
+	if r.status != status {
+		t.Fatalf("status = %d, want %d (body %s)", r.status, status, r.body)
+	}
+}
+
+func (r response) decode(t *testing.T, dst any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(r.body), dst); err != nil {
+		t.Fatalf("decode %s: %v", r.body, err)
+	}
+}
+
+func TestRoutes(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{})
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		status int
+	}{
+		{"health", http.MethodGet, "/health", http.StatusOK},
+		{"health wrong method", http.MethodPost, "/health", http.StatusMethodNotAllowed},
+		{"unknown path", http.MethodGet, "/nope", http.StatusNotFound},
+		{"goal id that isn't a uuid", http.MethodDelete, "/api/v1/goals/nope", http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			send(t, srv, tt.method, tt.path, "").want(t, tt.status)
+		})
+	}
+}
+
+func TestCORSAllowsTheWebApp(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{})
+	req, err := http.NewRequest(http.MethodOptions, srv.URL+"/api/v1/goals", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Origin", allowedOrigin)
+	req.Header.Set("Access-Control-Request-Method", http.MethodPatch)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+
+	if got := res.Header.Get("Access-Control-Allow-Origin"); got != allowedOrigin {
+		t.Fatalf("Access-Control-Allow-Origin = %q, want %q", got, allowedOrigin)
+	}
+}
+
+func TestRejectsUnknownFields(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{})
+
+	res := send(t, srv, http.MethodPatch, "/api/v1/settings", `{"targetSavingsRate":0.2}`)
+
+	res.want(t, http.StatusBadRequest)
+}

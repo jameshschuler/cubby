@@ -1,0 +1,55 @@
+package config
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	t.Setenv("PORT", "")
+	t.Setenv("DATABASE_URL", "postgres://localhost:5432/postgres")
+	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+	t.Setenv("ALLOWED_ORIGINS", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Port != "8081" {
+		t.Errorf("Port = %q, want 8081", cfg.Port)
+	}
+	if !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:5173"}) {
+		t.Errorf("AllowedOrigins = %v, want [http://localhost:5173]", cfg.AllowedOrigins)
+	}
+}
+
+func TestLoadSplitsAllowedOrigins(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost:5432/postgres")
+	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+	t.Setenv("ALLOWED_ORIGINS", "https://getcubby.onrender.com, http://localhost:5173,")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"https://getcubby.onrender.com", "http://localhost:5173"}
+	if !slices.Equal(cfg.AllowedOrigins, want) {
+		t.Errorf("AllowedOrigins = %v, want %v", cfg.AllowedOrigins, want)
+	}
+}
+
+func TestLoadMissingRequired(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("SUPABASE_URL", "")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("Load() error = nil, want missing env error")
+	}
+	if got, want := err.Error(), "missing required env: DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY"; got != want {
+		t.Errorf("error = %q, want %q", got, want)
+	}
+}

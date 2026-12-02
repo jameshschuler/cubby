@@ -46,8 +46,10 @@ create table cubby.goals (
   auto_contribution_start_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  constraint goals_schedule_complete
+    check ((auto_contribution_cents is null) = (auto_contribution_day is null)),
   constraint goals_schedule_needs_recurring
-    check (is_recurring or (auto_contribution_cents is null and auto_contribution_day is null)),
+    check (is_recurring or auto_contribution_cents is null),
   constraint goals_auto_contribution_day_format check (
     auto_contribution_day is null
     or (period = 'week' and auto_contribution_day ~ '^[0-6]$')
@@ -66,19 +68,21 @@ create table cubby.progress_events (
   amount_cents bigint not null,
   event_date timestamptz not null,
   source cubby.progress_source not null,
-  scheduled_on date,
+  period cubby.period,
+  period_start date,
   created_at timestamptz not null default now(),
-  constraint progress_events_scheduled_on_matches_source
-    check ((source = 'automatic') = (scheduled_on is not null))
+  constraint progress_events_schedule_matches_source
+    check ((source = 'automatic') = (period is not null) and (period is null) = (period_start is null))
 );
 
 create index progress_events_user_date_idx on cubby.progress_events (user_id, event_date);
 create index progress_events_goal_id_idx on cubby.progress_events (goal_id);
 
--- One scheduled contribution per goal per day, however many devices sync at once.
-create unique index progress_events_scheduled_key
-  on cubby.progress_events (user_id, goal_id, scheduled_on)
-  where scheduled_on is not null;
+-- One scheduled contribution per goal per period, however many devices sync at once. The period
+-- is part of the key, so switching a goal from monthly to yearly still records the yearly one.
+create unique index progress_events_period_key
+  on cubby.progress_events (user_id, goal_id, period, period_start)
+  where period_start is not null;
 
 create table cubby.settings (
   user_id uuid primary key references auth.users (id) on delete cascade,

@@ -19,6 +19,7 @@ type Authenticator interface {
 
 type Store interface {
 	ListGoals(ctx context.Context, userID uuid.UUID) ([]db.Goal, error)
+	GetGoal(ctx context.Context, arg db.GetGoalParams) (db.Goal, error)
 	CreateGoal(ctx context.Context, arg db.CreateGoalParams) (db.Goal, error)
 	UpdateGoal(ctx context.Context, arg db.UpdateGoalParams) (db.Goal, error)
 	RemoveGoal(ctx context.Context, arg db.DeleteGoalParams, keepHistory bool) error

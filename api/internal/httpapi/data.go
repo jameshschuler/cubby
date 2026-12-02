@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/cubby/api/internal/auth"
 	"github.com/jameshschuler/cubby/api/internal/db"
 	"github.com/jameshschuler/cubby/api/internal/httpjson"
@@ -26,14 +29,8 @@ func (s *Server) getData(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("list goals: %w", err)
 	}
-	due, err := dueContributions(userID, goals, s.now(), loc)
-	if err != nil {
+	if err := s.recordDue(ctx, userID, goals, loc); err != nil {
 		return err
-	}
-	if len(due.GoalIDs) > 0 {
-		if err := s.store.RecordAutomaticContributions(ctx, due); err != nil {
-			return fmt.Errorf("record scheduled contributions: %w", err)
-		}
 	}
 	events, err := s.store.ListProgressEvents(ctx, userID)
 	if err != nil {
@@ -54,6 +51,38 @@ func (s *Server) deleteData(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func (s *Server) recordDue(ctx context.Context, userID uuid.UUID, goals []db.Goal, loc *time.Location) error {
+	due, err := dueContributions(userID, goals, s.now(), loc)
+	if err != nil {
+		return err
+	}
+	if len(due.GoalIDs) == 0 {
+		return nil
+	}
+	if err := s.store.RecordAutomaticContributions(ctx, due); err != nil {
+		return fmt.Errorf("record scheduled contributions: %w", err)
+	}
+	return nil
+}
+
+// recordDueForGoal runs before a change to a goal's schedule or progress, so contributions that
+// came due since the last load are counted under the schedule they came due on.
+func (s *Server) recordDueForGoal(r *http.Request, goalID uuid.UUID) error {
+	loc, err := timeZone(r.URL.Query().Get("timeZone"))
+	if err != nil {
+		return err
+	}
+	userID := auth.FromContext(r.Context()).ID
+	goal, err := s.store.GetGoal(r.Context(), db.GetGoalParams{ID: goalID, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errGoalNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("get goal: %w", err)
+	}
+	return s.recordDue(r.Context(), userID, []db.Goal{goal}, loc)
 }
 
 func timeZone(name string) (*time.Location, error) {

@@ -17,6 +17,7 @@ insert into cubby.progress_events (user_id, goal_id, amount_cents, event_date, s
 select g.user_id, g.id, $1, $2, 'manual'
 from cubby.goals g
 where g.id = $3 and g.user_id = $4
+for key share of g
 returning id, user_id, goal_id, amount_cents, event_date, source, period, period_start, created_at
 `
 
@@ -27,6 +28,8 @@ type CreateProgressEventParams struct {
 	UserID      uuid.UUID
 }
 
+// The key-share lock makes a delete running at the same time wait, so it can't leave this entry
+// behind. Other writers aren't blocked.
 func (q *Queries) CreateProgressEvent(ctx context.Context, arg CreateProgressEventParams) (ProgressEvent, error) {
 	row := q.db.QueryRow(ctx, createProgressEvent,
 		arg.AmountCents,
@@ -126,29 +129,40 @@ func (q *Queries) ListProgressEvents(ctx context.Context, userID uuid.UUID) ([]P
 
 const recordAutomaticContributions = `-- name: RecordAutomaticContributions :exec
 insert into cubby.progress_events (user_id, goal_id, amount_cents, event_date, source, period, period_start)
-select $1, unnest($2::uuid[]), unnest($3::bigint[]),
-  unnest($4::timestamptz[]), 'automatic', unnest($5::text[])::cubby.period,
-  unnest($6::date[])
+select g.user_id, g.id, due.amount_cents, due.event_date, 'automatic', due.period::cubby.period,
+  due.period_start
+from (
+  select unnest($1::uuid[]) as goal_id,
+    unnest($2::bigint[]) as amount_cents,
+    unnest($3::timestamptz[]) as event_date,
+    unnest($4::text[]) as period,
+    unnest($5::date[]) as period_start
+) as due
+join cubby.goals g on g.id = due.goal_id and g.user_id = $6
+order by g.id, due.period, due.period_start
+for key share of g
 on conflict (user_id, goal_id, period, period_start) where period_start is not null do nothing
 `
 
 type RecordAutomaticContributionsParams struct {
-	UserID       uuid.UUID
 	GoalIDs      []uuid.UUID
 	AmountsCents []int64
 	EventDates   []time.Time
 	Periods      []string
 	PeriodStarts []time.Time
+	UserID       uuid.UUID
 }
 
+// Only for goals that still exist. The key-share lock makes a delete running at the same time wait
+// without blocking other loads, and the fixed order stops two loads deadlocking on the same rows.
 func (q *Queries) RecordAutomaticContributions(ctx context.Context, arg RecordAutomaticContributionsParams) error {
 	_, err := q.db.Exec(ctx, recordAutomaticContributions,
-		arg.UserID,
 		arg.GoalIDs,
 		arg.AmountsCents,
 		arg.EventDates,
 		arg.Periods,
 		arg.PeriodStarts,
+		arg.UserID,
 	)
 	return err
 }

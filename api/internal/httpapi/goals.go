@@ -54,6 +54,9 @@ func (s *Server) updateGoal(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	if err := s.recordDueForGoal(r, goalID); err != nil {
+		return err
+	}
 	goal, err := s.store.UpdateGoal(r.Context(), db.UpdateGoalParams{
 		ID:                    goalID,
 		UserID:                params.UserID,
@@ -85,6 +88,11 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) error {
 	if value := r.URL.Query().Get("keepHistory"); value != "" {
 		if keepHistory, err = strconv.ParseBool(value); err != nil {
 			return badRequest("keepHistory must be true or false")
+		}
+	}
+	if keepHistory {
+		if err := s.recordDueForGoal(r, goalID); err != nil {
+			return err
 		}
 	}
 	params := db.DeleteGoalParams{ID: goalID, UserID: auth.FromContext(r.Context()).ID}

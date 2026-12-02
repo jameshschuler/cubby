@@ -55,6 +55,15 @@ func (f *fakeStore) ListGoals(context.Context, uuid.UUID) ([]db.Goal, error) {
 	return f.goals, f.err
 }
 
+func (f *fakeStore) GetGoal(_ context.Context, arg db.GetGoalParams) (db.Goal, error) {
+	for _, goal := range f.goals {
+		if goal.ID == arg.ID {
+			return goal, f.err
+		}
+	}
+	return db.Goal{ID: arg.ID, UserID: arg.UserID, Period: db.PeriodMonth}, f.err
+}
+
 func (f *fakeStore) CreateGoal(_ context.Context, arg db.CreateGoalParams) (db.Goal, error) {
 	f.created = &arg
 	return db.Goal{ID: goalID, UserID: arg.UserID, Name: arg.Name, Period: arg.Period, TargetCents: arg.TargetCents}, f.err

@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/cubby/api/internal/db"
@@ -82,7 +84,7 @@ func TestUpdateGoal(t *testing.T) {
 	store := &fakeStore{}
 	srv := newTestServer(t, store)
 
-	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String(), `{
+	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", `{
 		"name": "Emergency fund", "targetCents": 300000, "isRecurring": true, "period": "month"
 	}`)
 
@@ -95,11 +97,37 @@ func TestUpdateGoal(t *testing.T) {
 func TestUpdateGoalThatIsntTheUsers(t *testing.T) {
 	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
 
-	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String(), `{
+	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", `{
 		"name": "Emergency fund", "targetCents": 300000, "period": "month"
 	}`)
 
 	res.want(t, http.StatusNotFound)
+}
+
+func TestUpdateGoalNeedsATimeZone(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{})
+
+	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String(), `{
+		"name": "Emergency fund", "targetCents": 300000, "period": "month"
+	}`)
+
+	res.want(t, http.StatusBadRequest)
+}
+
+func TestUpdateGoalRecordsWhatCameDueOnTheOldSchedule(t *testing.T) {
+	store := &fakeStore{goals: []db.Goal{scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))}}
+	srv := newTestServer(t, store)
+
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", `{
+		"name": "Roth IRA", "targetCents": 700000, "isRecurring": true, "period": "month"
+	}`).want(t, http.StatusOK)
+
+	if store.recorded == nil || !slices.Equal(store.recorded.AmountsCents, []int64{58300}) {
+		t.Fatalf("recorded %+v, want November's contribution before the schedule was turned off", store.recorded)
+	}
+	if store.updated == nil {
+		t.Fatal("goal not updated")
+	}
 }
 
 func TestDeleteGoal(t *testing.T) {
@@ -109,7 +137,7 @@ func TestDeleteGoal(t *testing.T) {
 		keepHistory bool
 	}{
 		{"", http.StatusNoContent, false},
-		{"?keepHistory=true", http.StatusNoContent, true},
+		{"?keepHistory=true&timeZone=UTC", http.StatusNoContent, true},
 		{"?keepHistory=false", http.StatusNoContent, false},
 		{"?keepHistory=maybe", http.StatusBadRequest, false},
 	}
@@ -128,6 +156,17 @@ func TestDeleteGoal(t *testing.T) {
 				t.Errorf("keepHistory = %v, want %v", store.keepHistory, tt.keepHistory)
 			}
 		})
+	}
+}
+
+func TestDeleteGoalKeepingHistoryRecordsWhatCameDue(t *testing.T) {
+	store := &fakeStore{goals: []db.Goal{scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))}}
+	srv := newTestServer(t, store)
+
+	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"?keepHistory=true&timeZone=UTC", "").want(t, http.StatusNoContent)
+
+	if store.recorded == nil || !slices.Equal(store.recorded.AmountsCents, []int64{58300}) {
+		t.Fatalf("recorded %+v, want November's contribution kept with the history", store.recorded)
 	}
 }
 

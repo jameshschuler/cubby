@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jameshschuler/cubby/api/internal/db"
 )
 
 func TestAddProgress(t *testing.T) {
@@ -57,7 +59,7 @@ func TestReplaceProgressForAPeriod(t *testing.T) {
 	store := &fakeStore{}
 	srv := newTestServer(t, store)
 
-	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress", `{
+	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", `{
 		"amountCents": 50000, "eventDate": "2026-11-01T17:00:00Z",
 		"from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"
 	}`)
@@ -73,7 +75,7 @@ func TestReplaceProgressForAllTime(t *testing.T) {
 	store := &fakeStore{}
 	srv := newTestServer(t, store)
 
-	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress",
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC",
 		`{"amountCents": 0, "eventDate": "2026-11-01T17:00:00Z"}`).want(t, http.StatusNoContent)
 
 	if got := store.replaced; got.FromDate != nil || got.ToDate != nil {
@@ -89,6 +91,8 @@ func TestReplaceProgressRejectsAnOpenRange(t *testing.T) {
 		{"from without to", `{"amountCents": 100, "eventDate": "2026-11-01T17:00:00Z", "from": "2026-11-01T04:00:00Z"}`},
 		{"to before from", `{"amountCents": 100, "eventDate": "2026-11-01T17:00:00Z", "from": "2026-12-01T05:00:00Z", "to": "2026-11-01T04:00:00Z"}`},
 		{"no date", `{"amountCents": 100}`},
+		{"date after the range", `{"amountCents": 100, "eventDate": "2026-12-01T17:00:00Z", "from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"}`},
+		{"date before the range", `{"amountCents": 100, "eventDate": "2026-10-31T17:00:00Z", "from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"}`},
 	}
 
 	for _, tt := range tests {
@@ -96,11 +100,28 @@ func TestReplaceProgressRejectsAnOpenRange(t *testing.T) {
 			store := &fakeStore{}
 			srv := newTestServer(t, store)
 
-			send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress", tt.body).want(t, http.StatusBadRequest)
+			send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", tt.body).want(t, http.StatusBadRequest)
 
 			if store.replaced != nil {
 				t.Fatal("progress was replaced")
 			}
 		})
+	}
+}
+
+func TestReplaceProgressRecordsWhatCameDueFirst(t *testing.T) {
+	store := &fakeStore{goals: []db.Goal{scheduledGoal(10000, "1", time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC))}}
+	srv := newTestServer(t, store)
+
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", `{
+		"amountCents": 50000, "eventDate": "2026-12-01T12:00:00Z",
+		"from": "2026-12-01T00:00:00Z", "to": "2027-01-01T00:00:00Z"
+	}`).want(t, http.StatusNoContent)
+
+	if store.recorded == nil || !slices.Equal(store.recorded.AmountsCents, []int64{10000}) {
+		t.Fatalf("recorded %+v, want December's contribution before replacing", store.recorded)
+	}
+	if store.replaced == nil {
+		t.Fatal("progress not replaced")
 	}
 }

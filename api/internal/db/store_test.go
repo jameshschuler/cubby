@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -109,6 +110,65 @@ func TestRecordAutomaticContributionsOncePerPeriod(t *testing.T) {
 
 	if total, count := progressTotal(t, store, userID); total != 20000 || count != 1 {
 		t.Fatalf("total = %d over %d events, want 20000 over 1", total, count)
+	}
+}
+
+func TestRecordAutomaticContributionsSkipsGoalsThatAreGoneOrNotTheUsers(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	_, otherUser := newTestStore(t)
+	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	if err := store.RemoveGoal(context.Background(), DeleteGoalParams{ID: goal.ID, UserID: userID}, false); err != nil {
+		t.Fatal(err)
+	}
+	stillThere := createMonthlyGoal(t, store, userID)
+
+	recordContribution(t, store, userID, goal.ID, PeriodMonth, 20000, november, time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC))
+	recordContribution(t, store, otherUser, stillThere.ID, PeriodMonth, 20000, november, time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC))
+
+	if _, count := progressTotal(t, store, userID); count != 0 {
+		t.Fatalf("%d events recorded, want none", count)
+	}
+	if _, count := progressTotal(t, store, otherUser); count != 0 {
+		t.Fatalf("%d events recorded for another user's goal, want none", count)
+	}
+}
+
+func TestRecordAutomaticContributionsAtTheSameTime(t *testing.T) {
+	store, userID := newTestStore(t)
+	first := createMonthlyGoal(t, store, userID)
+	second := createMonthlyGoal(t, store, userID)
+	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	at := time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC)
+	both := func(ids ...uuid.UUID) RecordAutomaticContributionsParams {
+		return RecordAutomaticContributionsParams{
+			UserID: userID, GoalIDs: ids, AmountsCents: []int64{20000, 20000},
+			EventDates: []time.Time{at, at}, Periods: []string{"month", "month"},
+			PeriodStarts: []time.Time{november, november},
+		}
+	}
+
+	var wg sync.WaitGroup
+	errs := make(chan error, 20)
+	for i := range 20 {
+		arg := both(first.ID, second.ID)
+		if i%2 == 1 {
+			arg = both(second.ID, first.ID)
+		}
+		wg.Go(func() {
+			errs <- store.RecordAutomaticContributions(context.Background(), arg)
+		})
+	}
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if total, count := progressTotal(t, store, userID); total != 40000 || count != 2 {
+		t.Fatalf("total = %d over %d events, want 40000 over 2", total, count)
 	}
 }
 

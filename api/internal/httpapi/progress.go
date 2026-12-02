@@ -68,6 +68,12 @@ func (s *Server) replaceProgress(w http.ResponseWriter, r *http.Request) error {
 	if (body.From == nil) != (body.To == nil) || (body.From != nil && !body.From.Before(*body.To)) {
 		return badRequest("from and to must both be set, with from before to, or both left out")
 	}
+	if body.From != nil && (body.EventDate.Before(*body.From) || !body.EventDate.Before(*body.To)) {
+		return badRequest("eventDate must be between from and to")
+	}
+	if err := s.recordDueForGoal(r, goalID); err != nil {
+		return err
+	}
 
 	err = s.store.ReplaceProgress(r.Context(), db.ReplaceProgressParams{
 		UserID:      auth.FromContext(r.Context()).ID,

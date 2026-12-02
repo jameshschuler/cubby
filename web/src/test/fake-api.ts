@@ -13,7 +13,12 @@ const defaultSettings: ApiSettings = {
   logoTapCount: 0,
 };
 
-let state: ApiAppData = emptyState();
+const accounts = new Map<string, ApiAppData>();
+let state: ApiAppData;
+
+export function resetFakeApi() {
+  accounts.clear();
+}
 
 function emptyState(): ApiAppData {
   return { goals: [], progressEvents: [], settings: { ...defaultSettings } };
@@ -128,5 +133,9 @@ function route(method: string, url: URL, body: unknown): Response {
 export async function fakeApiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
   const url = new URL(input.toString());
   const body = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
-  return route(init.method ?? 'GET', url, body);
+  const token = new Headers(init.headers).get('Authorization') ?? '';
+  state = accounts.get(token) ?? emptyState();
+  const response = route(init.method ?? 'GET', url, body);
+  accounts.set(token, state);
+  return response;
 }

@@ -78,6 +78,7 @@ export function EmailCodeForm({
             inputMode="numeric"
             autoComplete="one-time-code"
             value={code}
+            readOnly={isPending}
             aria-invalid={error !== null}
             onChange={(event) => {
               setCode(event.target.value);
@@ -96,6 +97,7 @@ export function EmailCodeForm({
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
+            readOnly={isPending}
             aria-invalid={error !== null}
             onChange={(event) => {
               setEmail(event.target.value);

@@ -150,10 +150,13 @@ const sendJson = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-// The server records scheduled contributions as they come due in the user's time zone.
+// The server records scheduled contributions as they come due in the user's time zone, on loads
+// and before changes that depend on them.
+const timeZoneParam = () =>
+  `timeZone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
+
 async function fetchAppData(): Promise<AppData> {
-  const timeZone = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const data = await api<ApiAppData>(`/data?timeZone=${timeZone}`);
+  const data = await api<ApiAppData>(`/data?${timeZoneParam()}`);
   return {
     goals: data.goals.map(fromApiGoal),
     progressEvents: data.progressEvents.map(fromApiProgressEvent),
@@ -186,14 +189,17 @@ export const repository = {
   load,
   addGoal: (input: GoalInput) => change('/goals', sendJson('POST', toApiGoal(input))),
   updateGoal: ({ goalId, input }: { goalId: string; input: GoalInput }) =>
-    change(`/goals/${goalId}`, sendJson('PUT', toApiGoal(input))),
+    change(`/goals/${goalId}?${timeZoneParam()}`, sendJson('PUT', toApiGoal(input))),
   deleteGoal: ({
     goalId,
     removeAssociatedData,
   }: {
     goalId: string;
     removeAssociatedData: boolean;
-  }) => change(`/goals/${goalId}?keepHistory=${!removeAssociatedData}`, { method: 'DELETE' }),
+  }) =>
+    change(`/goals/${goalId}?keepHistory=${!removeAssociatedData}&${timeZoneParam()}`, {
+      method: 'DELETE',
+    }),
   addProgress: ({ goalId, amount, view, anchorDate }: ProgressInput) =>
     change(
       `/goals/${goalId}/progress`,
@@ -204,7 +210,7 @@ export const repository = {
     ),
   replaceGoalProgress: ({ goalId, amount, view, anchorDate }: ProgressInput) =>
     change(
-      `/goals/${goalId}/progress`,
+      `/goals/${goalId}/progress?${timeZoneParam()}`,
       sendJson('PUT', {
         amountCents: toCents(amount),
         eventDate: getManualEntryDate(view, anchorDate, new Date()),

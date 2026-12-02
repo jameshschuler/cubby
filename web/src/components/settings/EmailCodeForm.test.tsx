@@ -41,4 +41,24 @@ describe('EmailCodeForm', () => {
     expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add email' })).toBeEnabled();
   });
+
+  it('keeps the code field enabled while checking, so it keeps focus', async () => {
+    render(
+      <EmailCodeForm
+        sendCode={vi.fn().mockResolvedValue(null)}
+        verifyCode={() => new Promise<string | null>(() => {})}
+        verifyLabel="Add email"
+        onVerified={vi.fn()}
+      />
+    );
+    await userEvent.type(screen.getByLabelText('Email'), 'alex@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    const code = await screen.findByLabelText('Code');
+
+    await userEvent.type(code, '654321{Enter}');
+
+    expect(await screen.findByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(code).toBeEnabled();
+    expect(code).toHaveAttribute('readonly');
+  });
 });

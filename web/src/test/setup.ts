@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
 
 import { offlineCopy } from '@/lib/offline-copy';
-import { fakeApiFetch } from '@/test/fake-api';
+import { fakeApiFetch, resetFakeApi } from '@/test/fake-api';
 import { resetFakeAuth } from '@/test/fake-auth';
 
 // Routes are code-split, so a test's first render can wait on a module import under load.
@@ -26,6 +26,7 @@ beforeEach(async () => {
   vi.stubEnv('VITE_API_URL', 'http://api.test');
   vi.stubGlobal('fetch', fakeApiFetch);
   await offlineCopy.clear();
+  resetFakeApi();
   resetFakeAuth();
 });
 

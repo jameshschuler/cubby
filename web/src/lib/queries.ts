@@ -13,4 +13,5 @@ export const appDataQuery = queryOptions({
 export const accountQuery = queryOptions({
   queryKey: ['account'],
   queryFn: getAccount,
+  networkMode: 'offlineFirst',
 });

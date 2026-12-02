@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -168,6 +169,10 @@ describe('Settings account', () => {
     await repository.reset();
   });
 
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
   async function sendCode(dialog: HTMLElement, email: string) {
     await userEvent.type(within(dialog).getByLabelText('Email'), email);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send code' }));
@@ -177,6 +182,15 @@ describe('Settings account', () => {
     await userEvent.type(await within(dialog).findByLabelText('Code'), code);
     await userEvent.click(within(dialog).getByRole('button', { name: button }));
   }
+
+  it('opens while offline', async () => {
+    await repository.load();
+    onlineManager.setOnline(false);
+
+    renderApp('/settings');
+
+    expect(await screen.findByRole('button', { name: 'Add email' })).toBeInTheDocument();
+  });
 
   it('adds an email to a guest account and keeps its goals', async () => {
     await repository.addGoal({
@@ -238,6 +252,13 @@ describe('Settings account', () => {
   });
 
   it('signs in to an existing account and starts again from Home', async () => {
+    await repository.addGoal({
+      name: 'Guest goal',
+      institution: '',
+      targetAmount: 100,
+      isRecurring: false,
+      period: 'month',
+    });
     const { router } = renderApp('/settings');
     const dialog = await openDialog('Sign in');
     expect(dialog).toHaveTextContent("Goals you made here as a guest won't move to your account.");
@@ -246,6 +267,8 @@ describe('Settings account', () => {
     await enterCode(dialog, testCode, 'Sign in');
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+    expect(screen.queryByText('Guest goal')).not.toBeInTheDocument();
     await router.navigate({ to: '/settings' });
     expect(await screen.findByText(`Signed in as ${existingAccountEmail}`)).toBeInTheDocument();
   });
@@ -264,6 +287,13 @@ describe('Settings account', () => {
   });
 
   it('signs out and starts again as a guest', async () => {
+    await repository.addGoal({
+      name: 'Rainy day fund',
+      institution: '',
+      targetAmount: 100,
+      isRecurring: false,
+      period: 'month',
+    });
     const { router } = renderApp('/settings');
     const dialog = await openDialog('Add email');
     await sendCode(dialog, 'alex@example.com');
@@ -272,6 +302,8 @@ describe('Settings account', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
     await vi.waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(await screen.findByText('Welcome to Cubby')).toBeInTheDocument();
+    expect(screen.queryByText('Rainy day fund')).not.toBeInTheDocument();
     await router.navigate({ to: '/settings' });
     expect(await screen.findByRole('button', { name: 'Add email' })).toBeInTheDocument();
   });

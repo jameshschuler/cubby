@@ -90,7 +90,8 @@ export async function verifySignInCode(email: string, token: string): Promise<st
   return authErrorMessage(error);
 }
 
+// Only this device. Supabase's default would also sign out every other device.
 export async function signOut(): Promise<string | null> {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   return authErrorMessage(error);
 }

@@ -64,6 +64,24 @@ describe('repository', () => {
     expect(data.goals[0].autoContributionAmount).toBeUndefined();
   });
 
+  it("sends the user's time zone with changes that depend on what came due", async () => {
+    await repository.addGoal(goalInput);
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    await repository.updateGoal({ goalId: goals[0].id, input: goalInput });
+    await repository.replaceGoalProgress({
+      goalId: goals[0].id,
+      amount: 300,
+      view: 'month',
+      anchorDate: new Date(),
+    });
+
+    expect(request(0).url.searchParams.get('timeZone')).toBe(timeZone);
+    expect(request(1).url.searchParams.get('timeZone')).toBe(timeZone);
+  });
+
   it("loads in the user's time zone", async () => {
     const request = spyOnRequests();
 

@@ -3,6 +3,7 @@ import { AuthApiError, AuthRetryableFetchError, type Session } from '@supabase/s
 const auth = vi.hoisted(() => ({
   getSession: vi.fn(),
   signInAnonymously: vi.fn(),
+  signOut: vi.fn(),
 }));
 
 vi.mock('@supabase/supabase-js', async (importOriginal) => ({
@@ -10,7 +11,7 @@ vi.mock('@supabase/supabase-js', async (importOriginal) => ({
   createClient: () => ({ auth }),
 }));
 
-const { ensureSession } = await import('@/lib/supabase');
+const { ensureSession, signOut } = await import('@/lib/supabase');
 
 const session = { access_token: 'token-123' } as Session;
 
@@ -81,5 +82,14 @@ describe('ensureSession', () => {
     auth.signInAnonymously.mockResolvedValue({ data: { session: null }, error: null });
 
     await expect(ensureSession()).rejects.toThrow('Anonymous sign-in returned no session');
+  });
+});
+
+describe('signOut', () => {
+  it('signs out only this device', async () => {
+    auth.signOut.mockResolvedValue({ error: null });
+
+    await expect(signOut()).resolves.toBeNull();
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
   });
 });

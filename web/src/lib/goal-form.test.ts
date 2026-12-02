@@ -18,7 +18,7 @@ const scheduledValues: GoalFormValues = {
   ...validValues,
   hasScheduledContribution: true,
   autoContributionAmount: '75',
-  autoContributionAnchor: '15',
+  autoContributionDay: '15',
 };
 
 describe('validateGoalForm', () => {
@@ -28,11 +28,14 @@ describe('validateGoalForm', () => {
     });
   });
 
-  it.each(['', '0', '-10', 'Infinity', 'ten'])('rejects the target amount "%s"', (targetAmount) => {
-    expect(validateGoalForm({ ...validValues, targetAmount })).toEqual({
-      targetAmount: 'Target amount must be greater than 0.',
-    });
-  });
+  it.each(['', '0', '0.004', '-10', 'Infinity', 'ten'])(
+    'rejects the target amount "%s"',
+    (targetAmount) => {
+      expect(validateGoalForm({ ...validValues, targetAmount })).toEqual({
+        targetAmount: 'Target amount must be greater than 0.',
+      });
+    }
+  );
 
   it('accepts trimmed amounts with dollar signs and separators', () => {
     expect(validateGoalForm({ ...validValues, targetAmount: ' $2,500 ' })).toEqual({});
@@ -42,7 +45,7 @@ describe('validateGoalForm', () => {
     const badSchedule = {
       ...scheduledValues,
       autoContributionAmount: '',
-      autoContributionAnchor: '',
+      autoContributionDay: '',
     };
 
     expect(validateGoalForm({ ...badSchedule, isRecurring: false })).toEqual({});
@@ -62,11 +65,11 @@ describe('validateGoalForm', () => {
     expect(
       validateGoalForm({
         ...scheduledValues,
-        recurringState: 'year',
-        autoContributionAnchor: 'abc',
+        period: 'year',
+        autoContributionDay: 'abc',
       })
     ).toEqual({
-      autoContributionAnchor: 'Choose a valid contribution schedule for this frequency.',
+      autoContributionDay: 'Choose a valid contribution schedule for this frequency.',
     });
   });
 
@@ -78,17 +81,16 @@ describe('validateGoalForm', () => {
 describe('toGoalInput', () => {
   it('parses amounts and normalizes the schedule', () => {
     expect(
-      toGoalInput({ ...scheduledValues, targetAmount: '$2,500', autoContributionAnchor: '45' })
+      toGoalInput({ ...scheduledValues, targetAmount: '$2,500', autoContributionDay: '45' })
     ).toEqual({
       name: 'Emergency fund',
-      nickname: '',
-      origin: '',
+      institution: '',
       accountType: undefined,
       targetAmount: 2500,
       isRecurring: true,
-      recurringState: 'month',
+      period: 'month',
       autoContributionAmount: 75,
-      autoContributionAnchor: '31',
+      autoContributionDay: '31',
     });
   });
 
@@ -99,7 +101,7 @@ describe('toGoalInput', () => {
     ]) {
       expect(toGoalInput(values)).toMatchObject({
         autoContributionAmount: undefined,
-        autoContributionAnchor: undefined,
+        autoContributionDay: undefined,
       });
     }
   });
@@ -109,12 +111,11 @@ describe('goalToFormValues', () => {
   it('fills the form from a saved goal and back', () => {
     const goal = createGoal({
       name: 'Roth IRA',
-      nickname: 'Retirement',
       targetAmount: 7000,
       isRecurring: true,
-      recurringState: 'year',
+      period: 'year',
       autoContributionAmount: 583.33,
-      autoContributionAnchor: '04-15',
+      autoContributionDay: '04-15',
       accountType: 'roth ira',
     });
 
@@ -124,25 +125,24 @@ describe('goalToFormValues', () => {
       targetAmount: '7000',
       hasScheduledContribution: true,
       autoContributionAmount: '583.33',
-      autoContributionAnchor: '04-15',
+      autoContributionDay: '04-15',
     });
-    expect(toGoalInput(values, goal.nickname)).toMatchObject({
+    expect(toGoalInput(values)).toMatchObject({
       name: 'Roth IRA',
-      nickname: 'Retirement',
       targetAmount: 7000,
       autoContributionAmount: 583.33,
-      autoContributionAnchor: '04-15',
+      autoContributionDay: '04-15',
       accountType: 'roth ira',
     });
   });
 
   it('uses the default schedule day when the goal has none', () => {
-    const goal = createGoal({ isRecurring: true, recurringState: 'week' });
+    const goal = createGoal({ isRecurring: true, period: 'week' });
 
     expect(goalToFormValues(goal)).toMatchObject({
       hasScheduledContribution: false,
       autoContributionAmount: '',
-      autoContributionAnchor: '5',
+      autoContributionDay: '5',
     });
   });
 
@@ -150,10 +150,10 @@ describe('goalToFormValues', () => {
     ['year', '1-5', '01-05'],
     ['month', '05', '5'],
     ['week', 'garbage', '5'],
-  ] as const)('normalizes a saved %s day of "%s" to "%s"', (recurringState, anchor, expected) => {
-    const goal = createGoal({ isRecurring: true, recurringState, autoContributionAnchor: anchor });
+  ] as const)('normalizes a saved %s day of "%s" to "%s"', (period, anchor, expected) => {
+    const goal = createGoal({ isRecurring: true, period, autoContributionDay: anchor });
 
-    expect(goalToFormValues(goal).autoContributionAnchor).toBe(expected);
+    expect(goalToFormValues(goal).autoContributionDay).toBe(expected);
   });
 });
 

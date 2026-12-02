@@ -24,7 +24,7 @@ Cubby is a savings goal tracker. `web/` is the React web app and PWA. `api/` is 
 - **Think long term.** Working code isn't enough; each change should leave the design as good or better than before. Small tactical shortcuts add up to a codebase that's hard to change, so spend a little extra time on the design now instead of paying for it later.
 - **Fix the design, don't work around it.** When a change doesn't fit the current structure, reshape the structure instead of bolting on a special case, flag, or duplicate path. If the cleanup is large or unrelated, raise it and do it as a separate change rather than skipping it silently.
 - **Deep modules, simple interfaces.** A module should hide real complexity behind a small, obvious API. Avoid shallow layers that just pass calls through, and pull complexity down into the module so its callers stay simple.
-- **Put boundaries where change happens.** Keep code that changes together in one place, and keep domain rules out of UI components and HTTP handlers so they can evolve on their own. All reads and writes of app data go through `web/src/lib/repository.ts`, so a backend can replace local storage there without touching the screens.
+- **Put boundaries where change happens.** Keep code that changes together in one place, and keep domain rules out of UI components and HTTP handlers so they can evolve on their own. All reads and writes of app data go through `web/src/lib/repository.ts`, which calls the Go API and converts between its cents and the app's dollars, so the screens never touch HTTP. It keeps a copy of the last data it loaded in IndexedDB and shows it read-only when the API can't be reached. Changes always need the API.
 - **Name things after the domain.** Use the words the product uses (goal, contribution, progress, savings rate) so the code reads like the problem it solves, and use one name per concept everywhere.
 - **Make trade-offs visible.** When you knowingly take a shortcut, say so in the PR description with what it costs and when to revisit it. Don't leave hidden debt.
 - **Strategic isn't speculative.** Design for the change you can see coming, not every change you can imagine. KISS and YAGNI still apply: a clean, simple design is the long-term one.
@@ -36,6 +36,7 @@ Cubby is a savings goal tracker. `web/` is the React web app and PWA. `api/` is 
 - **Cover the edges.** Include empty, boundary, invalid and error cases, not just the happy path.
 - **Keep tests simple and fast.** One behavior per test, descriptive names, minimal setup, no shared mutable state, deterministic results. Prefer table-driven tests for many similar cases.
 - Test data builders live in `web/src/test/factories.ts`. Reuse them instead of writing a local one.
+- Web tests run against an in-memory fake of the API (`web/src/test/fake-api.ts`), installed for every test in `web/src/test/setup.ts`. Keep it in step with the API's endpoints. Supabase Auth is faked the same way in `web/src/test/fake-auth.ts`.
 - Run the relevant tests and confirm they pass before considering work done.
 
 ## Project Structure
@@ -144,6 +145,6 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 
 ### Misc
 
-- `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. `.github/workflows/api-checks.yml` does the same for `api/`: format, `go mod tidy`, lint, test with `-race` and build, plus a migrations job (up, down to zero, back up, and a check that every `cubby` table is closed to `anon` and `authenticated`). There are no git hooks, so run format, lint and tests locally before committing.
+- `.github/workflows/quality-checks.yml` runs tests, typecheck, lint, format check and build for `web/` on pull requests and pushes to `main`. `.github/workflows/api-checks.yml` does the same for `api/`: format, `go mod tidy`, `sqlc diff` (generated code is up to date), lint, test with `-race` and build, plus a migrations job (up, down to zero, back up, a check that every `cubby` table is closed to `anon` and `authenticated`, then the store tests in `internal/db`, which only run when `TEST_DATABASE_URL` is set). There are no git hooks, so run format, lint and tests locally before committing.
 - `render.yaml` deploys `web/` to Render as a static site. Render rebuilds on pushes to `main` once the checks pass. Every file is served with `no-cache`, so the HTML and service worker are always re-checked and installed copies pick up new versions; the service worker's own cache keeps repeat loads fast.
 - Security issues/vulnerabilities are never reported in public issue trackers or PRs.

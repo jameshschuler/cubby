@@ -11,7 +11,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useGoalFormContext } from '@/contexts/goal-form-context';
-import { getNameForAccountType } from '@/lib/goal-form';
+import { getNameForAccountType, maxGoalTextLength } from '@/lib/goal-form';
 
 export function GoalBasicsFields() {
   const { values, errors, setValues } = useGoalFormContext();
@@ -34,6 +34,7 @@ export function GoalBasicsFields() {
         <FieldLabel htmlFor="goal-name">Account name</FieldLabel>
         <Input
           id="goal-name"
+          maxLength={maxGoalTextLength}
           value={values.name}
           placeholder="Emergency fund"
           aria-invalid={Boolean(errors.name)}
@@ -45,9 +46,10 @@ export function GoalBasicsFields() {
         <FieldLabel htmlFor="goal-institution">Institution</FieldLabel>
         <Input
           id="goal-institution"
-          value={values.origin}
+          maxLength={maxGoalTextLength}
+          value={values.institution}
           placeholder="Ally, Fidelity…"
-          onChange={(event) => setValues({ origin: event.target.value })}
+          onChange={(event) => setValues({ institution: event.target.value })}
         />
       </Field>
       <Field data-invalid={Boolean(errors.targetAmount)}>

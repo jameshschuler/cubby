@@ -30,6 +30,13 @@ describe('New goal', () => {
     expect((await repository.load()).goals).toEqual([]);
   });
 
+  it('limits the name and institution to what the account can store', async () => {
+    renderApp('/goals/new');
+
+    expect(await screen.findByLabelText('Account name')).toHaveAttribute('maxlength', '100');
+    expect(screen.getByLabelText('Institution')).toHaveAttribute('maxlength', '100');
+  });
+
   it('clears a field error once the field changes', async () => {
     renderApp('/goals/new');
     await userEvent.click(await screen.findByRole('button', { name: 'Save goal' }));
@@ -57,9 +64,9 @@ describe('New goal', () => {
       name: 'Brokerage',
       targetAmount: 5200,
       isRecurring: true,
-      recurringState: 'week',
+      period: 'week',
       autoContributionAmount: 100,
-      autoContributionAnchor: '1',
+      autoContributionDay: '1',
       accountType: 'individual brokerage',
     });
   });
@@ -77,8 +84,8 @@ describe('New goal', () => {
 
     await screen.findByRole('heading', { name: 'Roth IRA' });
     expect((await repository.load()).goals[0]).toMatchObject({
-      recurringState: 'year',
-      autoContributionAnchor: '04-15',
+      period: 'year',
+      autoContributionDay: '04-15',
     });
   });
 
@@ -106,7 +113,7 @@ describe('New goal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save goal' }));
 
     await screen.findByRole('heading', { name: 'Emergency fund' });
-    expect((await repository.load()).goals[0].autoContributionAnchor).toBe('20');
+    expect((await repository.load()).goals[0].autoContributionDay).toBe('20');
   });
 
   it('only offers days that exist in the chosen month', async () => {
@@ -191,7 +198,7 @@ describe('New goal', () => {
     expect(await screen.findByRole('heading', { name: 'New laptop' })).toBeInTheDocument();
     expect((await repository.load()).goals[0]).toMatchObject({
       isRecurring: false,
-      origin: 'Ally',
+      institution: 'Ally',
       autoContributionAmount: undefined,
     });
   });

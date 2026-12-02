@@ -119,7 +119,7 @@ export function getAchievementStatuses(data: AppData): AchievementStatusMap {
 
   const plannerGoals = goals.filter(
     (goal) =>
-      goal.isRecurring && (goal.autoContributionAmount ?? 0) > 0 && !!goal.autoContributionAnchor
+      goal.isRecurring && (goal.autoContributionAmount ?? 0) > 0 && !!goal.autoContributionDay
   );
 
   const hasGoalBuilder = goals.length >= 3;

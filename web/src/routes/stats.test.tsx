@@ -1,17 +1,16 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 
 const oneTimeGoal = (name: string): GoalInput => ({
   name,
-  nickname: '',
-  origin: '',
+  institution: '',
   targetAmount: 5000,
   isRecurring: false,
-  recurringState: 'month',
+  period: 'month',
 });
 
 async function logProgress(goalId: string, amount: number, year: number, month: number) {
@@ -25,8 +24,8 @@ async function logProgress(goalId: string, amount: number, year: number, month: 
 
 async function seedStats() {
   await repository.addGoal(oneTimeGoal('Emergency fund'));
-  const data = await repository.addGoal(oneTimeGoal('Vacation'));
-  const [vacation, fund] = data.goals;
+  await repository.addGoal(oneTimeGoal('Vacation'));
+  const [vacation, fund] = (await repository.load()).goals;
   await logProgress(fund.id, 300, 2024, 5);
   await logProgress(fund.id, 200, 2025, 0);
   await logProgress(fund.id, 400, 2025, 2);

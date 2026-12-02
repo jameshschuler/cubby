@@ -1,38 +1,38 @@
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { parseAmountInput, toAmountInputText } from '@/lib/amount-input';
 import {
-  getDefaultAutoContributionAnchor,
-  parseAutoContributionAnchor,
+  getDefaultContributionDay,
+  parseContributionDay,
   scheduledContributionLabels,
-} from '@/lib/automatic-contributions';
+} from '@/lib/contribution-day';
 import { accountTypeLabels } from '@/lib/goals';
-import type { AccountType, Goal, RecurringState } from '@/types/app-data';
+import type { AccountType, Goal, ViewPeriod } from '@/types/app-data';
 
 export interface GoalFormValues {
   name: string;
   targetAmount: string;
   isRecurring: boolean;
-  recurringState: RecurringState;
+  period: ViewPeriod;
   hasScheduledContribution: boolean;
   autoContributionAmount: string;
-  autoContributionAnchor: string;
-  origin: string;
+  autoContributionDay: string;
+  institution: string;
   accountType?: AccountType;
 }
 
 export type GoalFormErrors = Partial<
-  Record<'name' | 'targetAmount' | 'autoContributionAmount' | 'autoContributionAnchor', string>
+  Record<'name' | 'targetAmount' | 'autoContributionAmount' | 'autoContributionDay', string>
 >;
 
 export const emptyGoalFormValues: GoalFormValues = {
   name: '',
   targetAmount: '',
   isRecurring: true,
-  recurringState: 'month',
+  period: 'month',
   hasScheduledContribution: false,
   autoContributionAmount: '',
-  autoContributionAnchor: getDefaultAutoContributionAnchor('month'),
-  origin: '',
+  autoContributionDay: getDefaultContributionDay('month'),
+  institution: '',
 };
 
 export function goalToFormValues(goal: Goal): GoalFormValues {
@@ -40,22 +40,27 @@ export function goalToFormValues(goal: Goal): GoalFormValues {
     name: goal.name,
     targetAmount: toAmountInputText(goal.targetAmount),
     isRecurring: goal.isRecurring,
-    recurringState: goal.recurringState,
+    period: goal.period,
     hasScheduledContribution: Boolean(goal.autoContributionAmount),
     autoContributionAmount: goal.autoContributionAmount
       ? toAmountInputText(goal.autoContributionAmount)
       : '',
-    autoContributionAnchor:
-      parseAutoContributionAnchor(goal.recurringState, goal.autoContributionAnchor)
-        .normalizedValue ?? getDefaultAutoContributionAnchor(goal.recurringState),
-    origin: goal.origin,
+    autoContributionDay:
+      parseContributionDay(goal.period, goal.autoContributionDay).normalizedValue ??
+      getDefaultContributionDay(goal.period),
+    institution: goal.institution,
     accountType: goal.accountType,
   };
 }
 
+// The API stores whole cents, so anything under a cent would save as nothing.
+const minAmount = 0.01;
+
+export const maxGoalTextLength = 100;
+
 function parsePositiveAmount(value: string): number | null {
   const amount = parseAmountInput(value);
-  return value.trim() && Number.isFinite(amount) && amount > 0 ? amount : null;
+  return value.trim() && Number.isFinite(amount) && amount >= minAmount ? amount : null;
 }
 
 function hasActiveSchedule(values: GoalFormValues) {
@@ -78,33 +83,31 @@ export function validateGoalForm(values: GoalFormValues): GoalFormErrors {
   }
 
   if (parsePositiveAmount(values.autoContributionAmount) === null) {
-    errors.autoContributionAmount = `${scheduledContributionLabels[values.recurringState]} must be greater than 0.`;
+    errors.autoContributionAmount = `${scheduledContributionLabels[values.period]} must be greater than 0.`;
   }
 
-  if (!parseAutoContributionAnchor(values.recurringState, values.autoContributionAnchor).isValid) {
-    errors.autoContributionAnchor = 'Choose a valid contribution schedule for this frequency.';
+  if (!parseContributionDay(values.period, values.autoContributionDay).isValid) {
+    errors.autoContributionDay = 'Choose a valid contribution schedule for this frequency.';
   }
 
   return errors;
 }
 
-export function toGoalInput(values: GoalFormValues, nickname = ''): GoalInput {
+export function toGoalInput(values: GoalFormValues): GoalInput {
   const hasSchedule = hasActiveSchedule(values);
 
   return {
     name: values.name,
-    nickname,
-    origin: values.origin,
+    institution: values.institution,
     accountType: values.accountType,
     targetAmount: parseAmountInput(values.targetAmount),
     isRecurring: values.isRecurring,
-    recurringState: values.recurringState,
+    period: values.period,
     autoContributionAmount: hasSchedule
       ? parseAmountInput(values.autoContributionAmount)
       : undefined,
-    autoContributionAnchor: hasSchedule
-      ? parseAutoContributionAnchor(values.recurringState, values.autoContributionAnchor)
-          .normalizedValue
+    autoContributionDay: hasSchedule
+      ? parseContributionDay(values.period, values.autoContributionDay).normalizedValue
       : undefined,
   };
 }

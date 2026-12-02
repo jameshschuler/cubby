@@ -11,11 +11,7 @@ export interface GoalFormContextValue {
 
 const GoalFormContext = createContext<GoalFormContextValue | null>(null);
 
-const scheduleFields = new Set<string>([
-  'isRecurring',
-  'hasScheduledContribution',
-  'recurringState',
-]);
+const scheduleFields = new Set<string>(['isRecurring', 'hasScheduledContribution', 'period']);
 
 export function GoalFormProvider({
   initialValues,
@@ -29,7 +25,7 @@ export function GoalFormProvider({
     const cleared = new Set<string>(Object.keys(changes));
     if ([...cleared].some((field) => scheduleFields.has(field))) {
       cleared.add('autoContributionAmount');
-      cleared.add('autoContributionAnchor');
+      cleared.add('autoContributionDay');
     }
     setErrors((current) =>
       Object.fromEntries(Object.entries(current).filter(([field]) => !cleared.has(field)))

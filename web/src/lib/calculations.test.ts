@@ -1,5 +1,7 @@
 import {
   getIncomeAmountForSelectedYear,
+  getManualEntryDate,
+  getPeriodRange,
   getSavingsRateForSelectedYear,
   getSavingsRateForView,
   getTargetSavedAmountForView,
@@ -18,6 +20,30 @@ function createRecurringGoal(overrides: Partial<Goal> = {}): Goal {
     ...overrides,
   });
 }
+
+describe('getPeriodRange', () => {
+  it.each([
+    ['week', new Date(2026, 11, 2), new Date(2026, 10, 29), new Date(2026, 11, 6)],
+    ['month', new Date(2026, 0, 31), new Date(2026, 0, 1), new Date(2026, 1, 1)],
+    ['year', new Date(2026, 5, 15), new Date(2026, 0, 1), new Date(2027, 0, 1)],
+  ] as const)('covers the %s holding the date, up to the next one', (view, anchor, from, to) => {
+    expect(getPeriodRange(view, anchor)).toEqual({ from, to });
+  });
+});
+
+describe('getManualEntryDate', () => {
+  const now = new Date(2026, 11, 2, 9, 30);
+
+  it('dates a one-time entry now', () => {
+    expect(getManualEntryDate('one-time', new Date(2026, 0, 15), now)).toBe(now.toISOString());
+  });
+
+  it('dates a period entry at noon on the first day of the period', () => {
+    expect(getManualEntryDate('month', new Date(2026, 0, 15), now)).toBe(
+      new Date(2026, 0, 1, 12).toISOString()
+    );
+  });
+});
 
 describe('getTargetSavedAmountForView', () => {
   it('uses the savings rate for recurring views when rate mode is selected', () => {

@@ -23,7 +23,7 @@ export function GoalsScreen() {
         <FirstRunOnboardingCard {...(shouldShowOnboarding(data) ? {} : noGoalsCopy)} />
       ) : (
         <div className="flex flex-col gap-6">
-          {groupByInstitution(data.goals, (goal) => goal.origin).map((group) => (
+          {groupByInstitution(data.goals, (goal) => goal.institution).map((group) => (
             <section key={group.key} className="flex flex-col gap-2">
               <h2 className="text-sm font-medium text-muted-foreground">{group.label}</h2>
               <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">

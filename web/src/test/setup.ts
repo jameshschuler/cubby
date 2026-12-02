@@ -3,25 +3,30 @@ import { configure } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
 
+import { offlineCopy } from '@/lib/offline-copy';
+import { fakeApiFetch } from '@/test/fake-api';
+import { resetFakeAuth } from '@/test/fake-auth';
+
 // Routes are code-split, so a test's first render can wait on a module import under load.
 configure({ asyncUtilTimeout: 3000 });
 
 // jsdom has no scrolling; the router's scroll restoration calls this on every navigation.
 window.scrollTo = () => {};
 
-// jsdom has no Web Locks. Run tasks for the same lock one at a time, as a single tab would.
-const lockQueues = new Map<string, Promise<unknown>>();
-Object.defineProperty(navigator, 'locks', {
-  value: {
-    request: (name: string, task: () => Promise<unknown>) => {
-      const result = (lockQueues.get(name) ?? Promise.resolve()).then(() => task());
-      lockQueues.set(
-        name,
-        result.catch(() => {})
-      );
-      return result;
-    },
-  },
+vi.mock('@supabase/supabase-js', async (importOriginal) => {
+  const { fakeAuth } = await import('@/test/fake-auth');
+  return {
+    ...(await importOriginal<typeof import('@supabase/supabase-js')>()),
+    createClient: () => ({ auth: fakeAuth }),
+  };
+});
+
+// Requests go to an in-memory API. Tests that check requests themselves stub fetch again.
+beforeEach(async () => {
+  vi.stubEnv('VITE_API_URL', 'http://api.test');
+  vi.stubGlobal('fetch', fakeApiFetch);
+  await offlineCopy.clear();
+  resetFakeAuth();
 });
 
 // jsdom has no media queries. Tests run at desktop width unless they stub this.

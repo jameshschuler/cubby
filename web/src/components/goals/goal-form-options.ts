@@ -1,16 +1,16 @@
 import type { SelectOption } from '@/components/goals/OptionSelect';
 import { accountTypeLabels, accountTypes } from '@/lib/goals';
-import type { AccountType, RecurringState } from '@/types/app-data';
+import type { AccountType, ViewPeriod } from '@/types/app-data';
 
 const none = { value: null, label: 'None' };
 
-export const frequencyOptions: { value: RecurringState; label: string }[] = [
+export const frequencyOptions: { value: ViewPeriod; label: string }[] = [
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'year', label: 'Year' },
 ];
 
-export const contributionAmountLabels: Record<RecurringState, string> = {
+export const contributionAmountLabels: Record<ViewPeriod, string> = {
   week: 'Weekly contribution',
   month: 'Monthly contribution',
   year: 'Yearly contribution',

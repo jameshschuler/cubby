@@ -13,7 +13,7 @@ export function StatsGoalDetails() {
   const details = [
     ['Target', formatCurrency(selectedGoal.targetAmount)],
     ['Schedule', getGoalScheduleLabel(selectedGoal)],
-    ['Institution', selectedGoal.origin],
+    ['Institution', selectedGoal.institution],
     ['Account type', selectedGoal.accountType && accountTypeLabels[selectedGoal.accountType]],
   ].filter((detail): detail is [string, string] => Boolean(detail[1]));
 

@@ -1,5 +1,5 @@
-import { focusManager } from '@tanstack/react-query';
-import { screen, within } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { repository } from '@/lib/repository';
@@ -67,5 +67,39 @@ describe('root layout', () => {
     expect(within(nav).getAllByRole('link')).toHaveLength(4);
     expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
+
+  describe('offline', () => {
+    afterEach(() => {
+      onlineManager.setOnline(true);
+    });
+
+    it('shows the last loaded goals read-only', async () => {
+      await repository.addGoal({
+        name: 'Emergency fund',
+        institution: 'Ally',
+        targetAmount: 2500,
+        isRecurring: true,
+        period: 'month',
+      });
+      await repository.load();
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+      onlineManager.setOnline(false);
+
+      renderApp('/');
+
+      expect(await screen.findByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent("You're offline");
+    });
+
+    it('hides the offline notice once back online', async () => {
+      onlineManager.setOnline(false);
+      renderApp('/');
+      expect(await screen.findByText(/You're offline/)).toBeInTheDocument();
+
+      act(() => onlineManager.setOnline(true));
+
+      expect(screen.queryByText(/You're offline/)).not.toBeInTheDocument();
+    });
   });
 });

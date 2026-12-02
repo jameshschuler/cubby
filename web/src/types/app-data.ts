@@ -1,5 +1,3 @@
-export type Cadence = 'weekly' | 'monthly' | 'bi-monthly' | 'yearly';
-
 export type AccountType =
   | 'hysa'
   | 'individual brokerage'
@@ -15,8 +13,6 @@ export type AccountType =
 
 export type ViewPeriod = 'week' | 'month' | 'year';
 
-export type RecurringState = ViewPeriod;
-
 export type GoalDisplayFilter = ViewPeriod | 'one-time';
 
 export type IncomeFrequency = 'monthly' | 'yearly';
@@ -28,17 +24,13 @@ export type ProgressEventSource = 'manual' | 'automatic';
 export interface Goal {
   id: string;
   name: string;
-  nickname: string;
-  origin: string;
+  institution: string;
   accountType?: AccountType;
-  cadence: Cadence;
   isRecurring: boolean;
-  recurringState: RecurringState;
+  period: ViewPeriod;
   targetAmount: number;
   autoContributionAmount?: number;
-  autoContributionAnchor?: string;
-  /** When the current contribution schedule took effect; automatic events are only generated from here on. */
-  autoContributionStartAt: string;
+  autoContributionDay?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -48,7 +40,6 @@ export interface ProgressEvent {
   goalId: string;
   amount: number;
   eventDate: string;
-  note?: string;
   source: ProgressEventSource;
   createdAt: string;
 }

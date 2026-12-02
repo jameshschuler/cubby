@@ -1,19 +1,18 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { getViewLabel, shiftAnchorDate } from '@/lib/calculations';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 
 const monthlyGoal: GoalInput = {
   name: 'Emergency fund',
-  nickname: '',
-  origin: 'salary',
+  institution: 'salary',
   accountType: 'hysa',
   targetAmount: 1000,
   isRecurring: true,
-  recurringState: 'month',
+  period: 'month',
 };
 
 describe('Home', () => {
@@ -38,6 +37,9 @@ describe('Home', () => {
 
     const goal = (await screen.findByRole('heading', { name: 'Emergency fund' })).closest('li')!;
     expect(within(goal).getByText('0% complete')).toBeInTheDocument();
+    expect(
+      within(goal).getByRole('progressbar', { name: 'Emergency fund progress' })
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'salary' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Yearly' }));

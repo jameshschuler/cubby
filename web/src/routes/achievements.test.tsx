@@ -2,18 +2,17 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { achievements } from '@/components/achievements/achievement-constants';
-import type { GoalInput } from '@/lib/app-data-updates';
+import type { GoalInput } from '@/lib/repository';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 import { mockPhoneScreen } from '@/test/screen-width';
 
 const goalInput: GoalInput = {
   name: 'Emergency fund',
-  nickname: '',
-  origin: '',
+  institution: '',
   targetAmount: 1000,
   isRecurring: false,
-  recurringState: 'month',
+  period: 'month',
 };
 
 function achievementCard(title: string) {

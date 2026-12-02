@@ -12,8 +12,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useGoalFormContext } from '@/contexts/goal-form-context';
-import { getDefaultAutoContributionAnchor } from '@/lib/automatic-contributions';
-import type { RecurringState } from '@/types/app-data';
+import { getDefaultContributionDay } from '@/lib/contribution-day';
+import type { ViewPeriod } from '@/types/app-data';
 
 export function GoalScheduleFields() {
   const { values, errors, setValues } = useGoalFormContext();
@@ -26,13 +26,13 @@ export function GoalScheduleFields() {
           <FieldLegend variant="label">Frequency</FieldLegend>
           <ToggleGroup
             variant="outline"
-            value={[values.recurringState]}
+            value={[values.period]}
             onValueChange={([state]) => {
               if (state) {
-                const recurringState = state as RecurringState;
+                const period = state as ViewPeriod;
                 setValues({
-                  recurringState,
-                  autoContributionAnchor: getDefaultAutoContributionAnchor(recurringState),
+                  period,
+                  autoContributionDay: getDefaultContributionDay(period),
                 });
               }
             }}
@@ -56,7 +56,7 @@ export function GoalScheduleFields() {
           <>
             <Field data-invalid={Boolean(errors.autoContributionAmount)}>
               <FieldLabel htmlFor="contribution-amount">
-                {contributionAmountLabels[values.recurringState]}
+                {contributionAmountLabels[values.period]}
               </FieldLabel>
               <Input
                 id="contribution-amount"

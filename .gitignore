@@ -5,3 +5,7 @@
 git-backups/
 cubby-inner-history*.bundle
 coverage/
+# Local secrets
+.env
+.env.*
+!.env.example

@@ -1,0 +1,102 @@
+name: API Checks
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "api/**"
+      - ".github/workflows/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "api/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: Tidy
+        run: go mod tidy -diff
+      - name: Lint
+        uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: api
+      - name: Test
+        run: go test -race ./...
+      - name: Build
+        run: go build ./...
+
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache-dependency-path: api/go.sum
+      - name: Stub Supabase auth schema and roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin;
+          create schema auth;
+          create table auth.users (id uuid primary key default gen_random_uuid());
+          create schema cubby;
+          grant usage on schema cubby to anon, authenticated;
+          alter default privileges in schema cubby grant all on tables to anon, authenticated;
+          SQL
+      - name: Up
+        run: go run ./cmd/migrate up
+      - name: Down to zero and back up
+        run: |
+          go run ./cmd/migrate reset
+          go run ./cmd/migrate up
+          go run ./cmd/migrate status
+      - name: Every cubby table is closed to API roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
+          select bool_and(
+            c.relrowsecurity
+            and not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate,references,trigger')
+            and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate,references,trigger')
+          )
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'cubby' and c.relkind in ('r', 'p');
+          SQL

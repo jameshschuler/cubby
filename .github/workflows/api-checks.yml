@@ -81,22 +81,23 @@ jobs:
           create role anon nologin;
           create role authenticated nologin;
           create role service_role nologin;
-          create schema auth;
+          create role supabase_auth_admin nologin;
+          create schema auth authorization supabase_auth_admin;
           create table auth.users (id uuid primary key default gen_random_uuid());
-          create schema cubby;
-          grant usage on schema cubby to anon, authenticated;
-          alter default privileges in schema cubby grant all on tables to anon, authenticated;
+          alter table auth.users owner to supabase_auth_admin;
           SQL
-      - name: Up as the admin, like an existing database
-        run: go run ./cmd/migrate up
-      - name: Create the API's database login
+      - name: Set up the API's login like on Supabase
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           alter role cubby_api password 'cubby_api';
+          grant usage on schema cubby to anon, authenticated;
+          alter default privileges in schema cubby grant all on tables to anon, authenticated;
           alter default privileges for role cubby_api in schema cubby grant all on tables to anon, authenticated;
           SQL
-      - name: Up as cubby_api
+          go run ./cmd/migrate up-to 1
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+      - name: Later migrations up as cubby_api
         run: go run ./cmd/migrate up
         env:
           DATABASE_URL: ${{ env.API_DATABASE_URL }}
@@ -104,18 +105,26 @@ jobs:
         run: go test -race ./internal/db/
         env:
           TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
-      - name: Down to zero and back up
+      - name: Foreign keys to auth.users work for cubby_api
+        run: |
+          user=00000000-0000-0000-0000-000000000001
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$user')"
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into cubby.settings (user_id) values ('$user')"
+          ! psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into cubby.settings (user_id) values ('00000000-0000-0000-0000-00000000dead')"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set role supabase_auth_admin; delete from auth.users where id = '$user'"
+          psql "$DATABASE_URL" -tA -c "select count(*) from cubby.settings where user_id = '$user'" | grep -qx 0
+      - name: Down to zero and back up as the admin, then hand over again
         run: |
           go run ./cmd/migrate reset
           go run ./cmd/migrate up
           go run ./cmd/migrate status
-        env:
-          DATABASE_URL: ${{ env.API_DATABASE_URL }}
-      - name: Every cubby table is closed to API roles
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+      - name: Every cubby table belongs to cubby_api and is closed to API roles
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
           select bool_and(
-            c.relrowsecurity
+            pg_get_userbyid(c.relowner) = 'cubby_api'
+            and c.relrowsecurity
             and not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate,references,trigger')
             and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate,references,trigger')
           )

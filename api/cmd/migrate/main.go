@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jameshschuler/cubby/api/migrations"
@@ -47,7 +48,7 @@ func run() error {
 		return fmt.Errorf("check for the cubby schema: %w", err)
 	}
 	if !hasSchema {
-		return errors.New("the cubby schema doesn't exist: run sql/api-role.sql first")
+		return errors.New("the cubby schema doesn't exist: set the database up as described in sql/api-role.sql")
 	}
 
 	locker, err := lock.NewPostgresSessionLocker()
@@ -65,16 +66,16 @@ func run() error {
 
 	switch command {
 	case "up":
-		results, err := provider.Up(ctx)
-		var partial *goose.PartialError
-		if errors.As(err, &partial) {
-			results = partial.Applied
-			err = fmt.Errorf("apply %s: %w", partial.Failed.Source.Path, partial.Err)
+		return logApplied(provider.Up(ctx))
+	case "up-to":
+		if len(os.Args) < 3 {
+			return errors.New("up-to needs a version, like: migrate up-to 1")
 		}
-		for _, r := range results {
-			slog.Info("applied", "version", r.Source.Version, "file", r.Source.Path, "duration", r.Duration)
+		version, err := strconv.ParseInt(os.Args[2], 10, 64)
+		if err != nil {
+			return fmt.Errorf("up-to needs a version number: %w", err)
 		}
-		return err
+		return logApplied(provider.UpTo(ctx, version))
 	case "down":
 		result, err := provider.Down(ctx)
 		if err != nil {
@@ -101,6 +102,18 @@ func run() error {
 		}
 		return err
 	default:
-		return fmt.Errorf("unknown command %q: use up, down, reset or status", command)
+		return fmt.Errorf("unknown command %q: use up, up-to, down, reset or status", command)
 	}
+}
+
+func logApplied(results []*goose.MigrationResult, err error) error {
+	var partial *goose.PartialError
+	if errors.As(err, &partial) {
+		results = partial.Applied
+		err = fmt.Errorf("apply %s: %w", partial.Failed.Source.Path, partial.Err)
+	}
+	for _, r := range results {
+		slog.Info("applied", "version", r.Source.Version, "file", r.Source.Path, "duration", r.Duration)
+	}
+	return err
 }

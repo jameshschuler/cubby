@@ -1,12 +1,27 @@
--- One-time setup: give the API its own login that owns the cubby schema and can't reach other schemas.
--- 1. Run this as postgres in the Supabase SQL editor.
--- 2. Give it a password: alter role cubby_api password '<password>';
+-- Gives the API its own login that owns the cubby schema and can't reach other schemas.
+-- Run it as postgres in the Supabase SQL editor. It's safe to run again, and it must be: whatever
+-- postgres creates in cubby belongs to postgres until this script hands it over.
+--
+-- New database:
+-- 1. Run this script. It creates cubby_api and the cubby schema.
+-- 2. Run the migrations as postgres: the first one adds foreign keys to auth.users, which Supabase
+--    won't let cubby_api do.
+-- 3. Run this script again to hand the new tables to cubby_api.
+-- 4. Give it a password: alter role cubby_api password '<password>';
 --    A hex password (openssl rand -hex 32) needs no escaping in the connection URL.
--- 3. Point DATABASE_URL at it, in api/.env and on Render: the pooler in session mode (port 5432)
---    with the username cubby_api.<project-ref>.
+-- 5. Point DATABASE_URL at it, in api/.env and on Render: the pooler in session mode (port 5432)
+--    with the username cubby_api.<project-ref>. From then on, the API runs migrations as cubby_api.
+--
+-- A later migration that adds a foreign key to auth.users runs as postgres the same way (steps 2
+-- and 3), before deploying.
 begin;
 
-create role cubby_api login;
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'cubby_api') then
+    create role cubby_api login;
+  end if;
+end $$;
 
 -- Lets the current user hand cubby objects over to cubby_api.
 grant cubby_api to current_user;
@@ -34,16 +49,7 @@ begin
   end loop;
 end $$;
 
--- The only thing it needs outside cubby: linking goals, progress and settings to Supabase users.
-grant usage on schema auth to cubby_api;
-grant references (id) on auth.users to cubby_api;
-
--- A grant the current user can't pass on only warns, so check it took before committing.
-do $$
-begin
-  if not has_column_privilege('cubby_api', 'auth.users', 'id', 'references') then
-    raise exception 'cubby_api could not be given references on auth.users';
-  end if;
-end $$;
+-- cubby_api gets nothing in auth: Supabase won't let postgres share auth.users. The foreign keys
+-- to auth.users that postgres created keep working, including deleting a user's data with them.
 
 commit;

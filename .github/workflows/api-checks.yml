@@ -87,6 +87,8 @@ jobs:
           alter table auth.users owner to supabase_auth_admin;
           SQL
       - name: Set up the API's login like on Supabase
+        # 00001 adds foreign keys to auth.users, so the admin runs it. Raise the number when a later
+        # migration adds one.
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
@@ -110,7 +112,10 @@ jobs:
           user=00000000-0000-0000-0000-000000000001
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$user')"
           psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into cubby.settings (user_id) values ('$user')"
-          ! psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into cubby.settings (user_id) values ('00000000-0000-0000-0000-00000000dead')"
+          if psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into cubby.settings (user_id) values ('00000000-0000-0000-0000-00000000dead')"; then
+            echo "settings for a user who doesn't exist were saved"
+            exit 1
+          fi
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set role supabase_auth_admin; delete from auth.users where id = '$user'"
           psql "$DATABASE_URL" -tA -c "select count(*) from cubby.settings where user_id = '$user'" | grep -qx 0
       - name: Down to zero and back up as the admin, then hand over again

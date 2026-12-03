@@ -133,6 +133,23 @@ func (s *Store) DeleteUserData(ctx context.Context, userID uuid.UUID) error {
 	})
 }
 
+// MoveUserData moves a guest's goals, progress and settings to the account they logged into. It
+// locks the guest's goals first, like erasing does, so a save in progress finishes before the move.
+func (s *Store) MoveUserData(ctx context.Context, from, to uuid.UUID) error {
+	return s.inTx(ctx, func(q *Queries) error {
+		if err := q.LockUserGoals(ctx, from); err != nil {
+			return err
+		}
+		if err := q.MoveUserGoals(ctx, MoveUserGoalsParams{FromUser: from, ToUser: to}); err != nil {
+			return err
+		}
+		if err := q.MoveUserProgress(ctx, MoveUserProgressParams{FromUser: from, ToUser: to}); err != nil {
+			return err
+		}
+		return q.MoveUserSettings(ctx, MoveUserSettingsParams{FromUser: from, ToUser: to})
+	})
+}
+
 // SaveSettings applies the fields that are set, creating the user's settings first if needed.
 func (s *Store) SaveSettings(ctx context.Context, arg UpdateSettingsParams) (Settings, error) {
 	if _, err := s.GetOrCreateSettings(ctx, arg.UserID); err != nil {

@@ -48,7 +48,7 @@ describe('root layout', () => {
     await vi.waitFor(() => expect(load).toHaveBeenCalled());
   });
 
-  it('uses a sidebar with settings on wider screens', async () => {
+  it('uses a sidebar with log in and settings on wider screens', async () => {
     renderApp('/');
 
     const nav = await screen.findByRole('navigation', { name: 'Main' });
@@ -57,9 +57,13 @@ describe('root layout', () => {
       '/settings'
     );
     expect(screen.getAllByRole('link', { name: 'Settings' })).toHaveLength(1);
+    expect(await within(nav).findByRole('link', { name: 'Log in' })).toHaveAttribute(
+      'href',
+      '/login'
+    );
   });
 
-  it('uses bottom tabs and a settings button in the Home header on phones', async () => {
+  it('uses bottom tabs and log in and settings in the Home header on phones', async () => {
     mockPhoneScreen();
     renderApp('/');
 
@@ -67,6 +71,7 @@ describe('root layout', () => {
     expect(within(nav).getAllByRole('link')).toHaveLength(4);
     expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   });
 
   describe('offline', () => {

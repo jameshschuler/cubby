@@ -71,6 +71,68 @@ func (q *Queries) LockUserGoals(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const moveUserGoals = `-- name: MoveUserGoals :exec
+update cubby.goals set user_id = $1 where user_id = $2
+`
+
+type MoveUserGoalsParams struct {
+	ToUser   uuid.UUID
+	FromUser uuid.UUID
+}
+
+func (q *Queries) MoveUserGoals(ctx context.Context, arg MoveUserGoalsParams) error {
+	_, err := q.db.Exec(ctx, moveUserGoals, arg.ToUser, arg.FromUser)
+	return err
+}
+
+const moveUserProgress = `-- name: MoveUserProgress :exec
+update cubby.progress_events set user_id = $1 where user_id = $2
+`
+
+type MoveUserProgressParams struct {
+	ToUser   uuid.UUID
+	FromUser uuid.UUID
+}
+
+func (q *Queries) MoveUserProgress(ctx context.Context, arg MoveUserProgressParams) error {
+	_, err := q.db.Exec(ctx, moveUserProgress, arg.ToUser, arg.FromUser)
+	return err
+}
+
+const moveUserSettings = `-- name: MoveUserSettings :exec
+with moved as (
+  delete from cubby.settings s where s.user_id = $2 returning s.user_id, s.savings_target_mode, s.target_rate_bps, s.yearly_goal_cents, s.income_cents, s.income_frequency, s.has_completed_onboarding, s.logo_tap_count, s.updated_at
+)
+insert into cubby.settings (
+  user_id, savings_target_mode, target_rate_bps, yearly_goal_cents, income_cents,
+  income_frequency, has_completed_onboarding, logo_tap_count
+)
+select
+  $1, moved.savings_target_mode, moved.target_rate_bps, moved.yearly_goal_cents,
+  moved.income_cents, moved.income_frequency, moved.has_completed_onboarding, moved.logo_tap_count
+from moved
+on conflict (user_id) do update set
+  savings_target_mode = excluded.savings_target_mode,
+  target_rate_bps = excluded.target_rate_bps,
+  yearly_goal_cents = excluded.yearly_goal_cents,
+  income_cents = excluded.income_cents,
+  income_frequency = excluded.income_frequency,
+  has_completed_onboarding = excluded.has_completed_onboarding,
+  logo_tap_count = excluded.logo_tap_count
+where not cubby.settings.has_completed_onboarding
+`
+
+type MoveUserSettingsParams struct {
+	ToUser   uuid.UUID
+	FromUser uuid.UUID
+}
+
+// An account that finished onboarding keeps its settings. Otherwise the guest's replace them.
+func (q *Queries) MoveUserSettings(ctx context.Context, arg MoveUserSettingsParams) error {
+	_, err := q.db.Exec(ctx, moveUserSettings, arg.ToUser, arg.FromUser)
+	return err
+}
+
 const registerLogoTap = `-- name: RegisterLogoTap :one
 insert into cubby.settings (user_id, logo_tap_count) values ($1, 1)
 on conflict (user_id) do update set logo_tap_count = cubby.settings.logo_tap_count + 1

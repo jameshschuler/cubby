@@ -1,76 +1,69 @@
 import { type FormEvent, useState } from 'react';
 
+import { SendAgainButton } from '@/components/login/SendAgainButton';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { isEmailCode, isEmailAddress } from '@/lib/account';
+import { isEmailAddress, isEmailCode } from '@/lib/account';
+import { loginErrorMessage, type SentCode, sendLoginCode, verifyLoginCode } from '@/lib/supabase';
 
-function getSubmitLabel(codeSent: boolean, isPending: boolean, verifyLabel: string) {
+function getSubmitLabel(codeSent: boolean, isPending: boolean) {
   if (codeSent) {
-    return isPending ? 'Checking…' : verifyLabel;
+    return isPending ? 'Logging in…' : 'Log in';
   }
   return isPending ? 'Sending…' : 'Send code';
 }
 
-interface EmailCodeFormProps {
-  sendCode: (email: string) => Promise<string | null>;
-  verifyCode: (email: string, code: string) => Promise<string | null>;
-  verifyLabel: string;
-  onVerified: () => void | Promise<void>;
+interface LoginFormProps {
+  onLoggedIn: (guestToken: string | null) => Promise<void>;
 }
 
-export function EmailCodeForm({
-  sendCode,
-  verifyCode,
-  verifyLabel,
-  onVerified,
-}: EmailCodeFormProps) {
+export function LoginForm({ onLoggedIn }: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [codeSent, setCodeSent] = useState(false);
+  const [sent, setSent] = useState<SentCode | null>(null);
+  const [sends, setSends] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
 
-  const run = async (task: () => Promise<string | null>, onSuccess: () => void | Promise<void>) => {
+  const run = async (task: () => Promise<void>) => {
     setIsPending(true);
+    setError(null);
     try {
-      const message = await task();
-      if (message) {
-        setError(message);
-        return;
-      }
-      await onSuccess();
-    } catch {
-      setError('Something went wrong. Try again.');
+      await task();
+    } catch (taskError) {
+      setError(loginErrorMessage(taskError));
     } finally {
       setIsPending(false);
     }
   };
 
+  const send = (address: string) =>
+    run(async () => {
+      setSent(await sendLoginCode(address));
+      setSends((count) => count + 1);
+    });
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmedEmail = email.trim();
-    if (!codeSent) {
-      if (!isEmailAddress(trimmedEmail)) {
+    if (!sent) {
+      if (!isEmailAddress(email.trim())) {
         setError('Enter an email address.');
         return;
       }
-      run(
-        () => sendCode(trimmedEmail),
-        () => setCodeSent(true)
-      );
+      send(email.trim());
       return;
     }
     if (!isEmailCode(code.trim())) {
       setError('Enter the code from the email.');
       return;
     }
-    run(() => verifyCode(trimmedEmail, code.trim()), onVerified);
+    run(async () => onLoggedIn(await verifyLoginCode(sent, code.trim())));
   };
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      {codeSent ? (
+      {sent ? (
         <Field data-invalid={error !== null}>
           <FieldLabel htmlFor="email-code">Code</FieldLabel>
           <Input
@@ -85,7 +78,7 @@ export function EmailCodeForm({
               setError(null);
             }}
           />
-          <FieldDescription>We sent a code to {email.trim()}.</FieldDescription>
+          <FieldDescription>We sent a code to {sent.email}.</FieldDescription>
           <FieldError>{error}</FieldError>
         </Field>
       ) : (
@@ -95,7 +88,7 @@ export function EmailCodeForm({
             id="account-email"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder="Enter your email"
             value={email}
             readOnly={isPending}
             aria-invalid={error !== null}
@@ -107,25 +100,26 @@ export function EmailCodeForm({
           <FieldError>{error}</FieldError>
         </Field>
       )}
-      <div className="flex justify-end gap-2">
-        {codeSent && (
+      <Button type="submit" disabled={isPending}>
+        {getSubmitLabel(sent !== null, isPending)}
+      </Button>
+      {sent && (
+        <div className="flex flex-wrap justify-between gap-2">
           <Button
             type="button"
             variant="ghost"
             disabled={isPending}
             onClick={() => {
-              setCodeSent(false);
+              setSent(null);
               setCode('');
               setError(null);
             }}
           >
             Use a different email
           </Button>
-        )}
-        <Button type="submit" disabled={isPending}>
-          {getSubmitLabel(codeSent, isPending, verifyLabel)}
-        </Button>
-      </div>
+          <SendAgainButton key={sends} disabled={isPending} onClick={() => send(sent.email)} />
+        </div>
+      )}
     </form>
   );
 }

@@ -27,6 +27,10 @@ func tooLarge(message string) error {
 	return apiError{status: http.StatusRequestEntityTooLarge, message: message}
 }
 
+func forbidden(message string) error {
+	return apiError{status: http.StatusForbidden, message: message}
+}
+
 func notFound(message string) error {
 	return apiError{status: http.StatusNotFound, message: message}
 }

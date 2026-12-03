@@ -87,6 +87,18 @@ function route(method: string, url: URL, body: unknown): Response {
     return json(state.settings);
   }
 
+  if (path === '/me/merge') {
+    const guestToken = `Bearer ${(body as { anonymousToken: string }).anonymousToken}`;
+    const guest = accounts.get(guestToken) ?? emptyState();
+    state.goals = [...guest.goals, ...state.goals];
+    state.progressEvents = [...guest.progressEvents, ...state.progressEvents];
+    if (!state.settings.hasCompletedOnboarding) {
+      state.settings = guest.settings;
+    }
+    accounts.set(guestToken, emptyState());
+    return noContent();
+  }
+
   if (path === '/settings/logo-taps') {
     state.settings.logoTapCount += 1;
     return json(state.settings);

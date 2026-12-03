@@ -25,13 +25,26 @@ var (
 )
 
 type fakeAuthenticator struct {
-	user auth.User
+	user   auth.User
+	tokens map[string]auth.User
+	err    error
 }
 
 func (f fakeAuthenticator) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r.WithContext(auth.WithUser(r.Context(), f.user)))
 	})
+}
+
+func (f fakeAuthenticator) Verify(_ context.Context, token string) (auth.User, error) {
+	if f.err != nil {
+		return auth.User{}, f.err
+	}
+	user, ok := f.tokens[token]
+	if !ok {
+		return auth.User{}, auth.ErrInvalidToken
+	}
+	return user, nil
 }
 
 type fakeStore struct {
@@ -50,6 +63,7 @@ type fakeStore struct {
 	savedSettings *db.UpdateSettingsParams
 	logoTaps      int
 	deletedUser   uuid.UUID
+	moved         [2]uuid.UUID
 }
 
 func (f *fakeStore) ListGoals(context.Context, uuid.UUID) ([]db.Goal, error) {
@@ -110,6 +124,11 @@ func (f *fakeStore) RegisterLogoTap(context.Context, uuid.UUID) (db.Settings, er
 
 func (f *fakeStore) DeleteUserData(_ context.Context, userID uuid.UUID) error {
 	f.deletedUser = userID
+	return f.err
+}
+
+func (f *fakeStore) MoveUserData(_ context.Context, from, to uuid.UUID) error {
+	f.moved = [2]uuid.UUID{from, to}
 	return f.err
 }
 

@@ -33,10 +33,7 @@ function SettingsPage() {
         </Link>
         <h1 className="text-lg font-medium">Settings</h1>
       </header>
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-muted-foreground">Account</h2>
-        <AccountSetting />
-      </section>
+      <AccountSetting />
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-medium text-muted-foreground">Savings</h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

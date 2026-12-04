@@ -214,6 +214,10 @@ describe('loginErrorMessage', () => {
       new AuthRetryableFetchError('Failed to fetch', 0),
       "Couldn't reach Cubby. Check your connection and try again.",
     ],
+    [
+      new AuthRetryableFetchError('Error sending email change email', 500),
+      'Error sending email change email',
+    ],
     [new Error('boom'), 'Something went wrong. Try again.'],
   ])('explains %o', (error, message) => {
     expect(loginErrorMessage(error)).toBe(message);

@@ -9,12 +9,14 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/google/uuid"
+	"github.com/jameshschuler/cubby/api/internal/auth"
 	"github.com/jameshschuler/cubby/api/internal/db"
 	"github.com/jameshschuler/cubby/api/internal/httpjson"
 )
 
 type Authenticator interface {
 	Middleware(http.Handler) http.Handler
+	Verify(ctx context.Context, token string) (auth.User, error)
 }
 
 type Store interface {
@@ -30,15 +32,17 @@ type Store interface {
 	SaveSettings(ctx context.Context, arg db.UpdateSettingsParams) (db.Settings, error)
 	RegisterLogoTap(ctx context.Context, userID uuid.UUID) (db.Settings, error)
 	DeleteUserData(ctx context.Context, userID uuid.UUID) error
+	MoveUserData(ctx context.Context, from, to uuid.UUID) error
 }
 
 type Server struct {
 	store Store
+	auth  Authenticator
 	now   func() time.Time
 }
 
 func NewHandler(store Store, authenticator Authenticator, allowedOrigins []string, now func() time.Time) http.Handler {
-	s := &Server{store: store, now: now}
+	s := &Server{store: store, auth: authenticator, now: now}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -61,6 +65,7 @@ func NewHandler(store Store, authenticator Authenticator, allowedOrigins []strin
 		r.Put("/goals/{goalID}/progress", handle(s.replaceProgress))
 		r.Patch("/settings", handle(s.updateSettings))
 		r.Post("/settings/logo-taps", handle(s.registerLogoTap))
+		r.Post("/me/merge", handle(s.mergeUser))
 	})
 
 	return router

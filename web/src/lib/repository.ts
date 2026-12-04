@@ -221,4 +221,6 @@ export const repository = {
     change('/settings', sendJson('PATCH', toApiSettings(settings))),
   registerLogoTap: () => change('/settings/logo-taps', { method: 'POST' }),
   reset: () => change('/data', { method: 'DELETE' }),
+  moveGuestData: (anonymousToken: string) =>
+    change('/me/merge', sendJson('POST', { anonymousToken })),
 };

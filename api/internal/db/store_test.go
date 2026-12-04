@@ -357,6 +357,101 @@ func TestDeleteUserData(t *testing.T) {
 	}
 }
 
+func newUser(t *testing.T, store *Store) uuid.UUID {
+	t.Helper()
+	userID := uuid.New()
+	if _, err := store.pool.Exec(context.Background(), "insert into auth.users (id) values ($1)", userID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := store.pool.Exec(context.Background(), "delete from auth.users where id = $1", userID); err != nil {
+			t.Error(err)
+		}
+	})
+	return userID
+}
+
+func saveIncome(t *testing.T, store *Store, userID uuid.UUID, cents int64, onboarded bool) {
+	t.Helper()
+	if _, err := store.SaveSettings(context.Background(), UpdateSettingsParams{UserID: userID, IncomeCents: &cents, HasCompletedOnboarding: &onboarded}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMoveUserData(t *testing.T) {
+	store, guest := newTestStore(t)
+	account := newUser(t, store)
+	ctx := context.Background()
+	goal := createMonthlyGoal(t, store, guest)
+	addManual(t, store, guest, goal.ID, 5000, time.Now())
+
+	if err := store.MoveUserData(ctx, guest, account); err != nil {
+		t.Fatal(err)
+	}
+
+	goals, err := store.ListGoals(ctx, account)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total, _ := progressTotal(t, store, account); len(goals) != 1 || goals[0].ID != goal.ID || total != 5000 {
+		t.Fatalf("account has %d goals and %d cents of progress, want the guest's goal and 5000", len(goals), total)
+	}
+	guestGoals, err := store.ListGoals(ctx, guest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var guestSettings int
+	if err := store.pool.QueryRow(ctx, "select count(*) from cubby.settings where user_id = $1", guest).Scan(&guestSettings); err != nil {
+		t.Fatal(err)
+	}
+	if _, count := progressTotal(t, store, guest); len(guestGoals) != 0 || count != 0 || guestSettings != 0 {
+		t.Fatalf("guest still has %d goals, %d events and %d settings rows", len(guestGoals), count, guestSettings)
+	}
+}
+
+func TestMoveUserDataSettings(t *testing.T) {
+	tests := []struct {
+		name             string
+		accountOnboarded *bool
+		want             int64
+	}{
+		{"an account with no settings takes the guest's", nil, 400000},
+		{"an account that hasn't onboarded takes the guest's", new(false), 400000},
+		{"an account that has onboarded keeps its own", new(true), 900000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store, guest := newTestStore(t)
+			account := newUser(t, store)
+			ctx := context.Background()
+			saveIncome(t, store, guest, 400000, true)
+			if tt.accountOnboarded != nil {
+				saveIncome(t, store, account, 900000, *tt.accountOnboarded)
+			}
+
+			if err := store.MoveUserData(ctx, guest, account); err != nil {
+				t.Fatal(err)
+			}
+
+			settings, err := store.GetOrCreateSettings(ctx, account)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if settings.IncomeCents != tt.want || !settings.HasCompletedOnboarding {
+				t.Errorf("income = %d, onboarded = %v, want %d and onboarded", settings.IncomeCents, settings.HasCompletedOnboarding, tt.want)
+			}
+		})
+	}
+}
+
+func TestMoveUserDataWithNothingToMove(t *testing.T) {
+	store, guest := newTestStore(t)
+
+	if err := store.MoveUserData(context.Background(), guest, newUser(t, store)); err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
+
 func dueNovember(seen *Goal) DueFunc {
 	return func(goal Goal) (RecordAutomaticContributionsParams, error) {
 		*seen = goal

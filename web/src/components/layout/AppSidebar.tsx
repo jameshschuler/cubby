@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { SlidersHorizontal } from 'lucide-react';
 
+import { LoginLink } from '@/components/login/LoginLink';
 import { LogoButton } from '@/components/layout/LogoButton';
 import { mainNavItems } from '@/components/layout/nav-items';
 import { buttonVariants } from '@/components/ui/button';
@@ -25,10 +26,13 @@ export function AppSidebar() {
             {label}
           </Link>
         ))}
-        <Link to="/settings" className={cn(linkClassName, 'mt-auto')}>
-          <SlidersHorizontal className="size-4" aria-hidden />
-          Settings
-        </Link>
+        <div className="mt-auto flex flex-col gap-1">
+          <LoginLink className={linkClassName} />
+          <Link to="/settings" className={linkClassName}>
+            <SlidersHorizontal className="size-4" aria-hidden />
+            Settings
+          </Link>
+        </div>
       </nav>
     </aside>
   );

@@ -3,15 +3,15 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { offlineCopy } from '@/lib/offline-copy';
 
-// After signing in or out, the app belongs to someone else, so reload everything for the new
-// user and go back to Home.
+// After logging in or out, the app belongs to someone else, so reload everything for the new
+// user before moving on.
 export function useStartFresh() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  return async () => {
+  return async (to: '/' | '/login') => {
     await offlineCopy.clear();
     await queryClient.resetQueries();
-    await navigate({ to: '/' });
+    await navigate({ to });
   };
 }

@@ -1,8 +1,6 @@
-// An in-memory stand-in for Supabase Auth. Codes are always 123456, one account already exists,
-// and another email belongs to someone else.
+// An in-memory stand-in for Supabase Auth. Codes are always 123456, and one account already exists.
 export const testCode = '123456';
 export const existingAccountEmail = 'sam@example.com';
-export const takenEmail = 'taken@example.com';
 
 interface FakeUser {
   id: string;
@@ -13,11 +11,16 @@ interface FakeUser {
 let session: { access_token: string; user: FakeUser } | null = null;
 let pendingEmail: string | null = null;
 
+// The real error class, since the app tells errors apart with Supabase's isAuthError. Imported
+// around the mock, which loads this file.
+const { AuthApiError } =
+  await vi.importActual<typeof import('@supabase/supabase-js')>('@supabase/supabase-js');
+
 const ok = <T>(data: T) => Promise.resolve({ data, error: null });
 const fail = (code: string, message: string) =>
   Promise.resolve({
     data: { session: null, user: null },
-    error: { name: 'AuthApiError', code, message },
+    error: new AuthApiError(message, 400, code),
   });
 
 function startSession(user: FakeUser) {
@@ -35,7 +38,7 @@ export const fakeAuth = {
   signInAnonymously: () =>
     ok({ session: startSession({ id: crypto.randomUUID(), is_anonymous: true }) }),
   updateUser: ({ email }: { email: string }) => {
-    if (email === takenEmail || email === existingAccountEmail) {
+    if (email === existingAccountEmail) {
       return fail('email_exists', 'A user with this email address has already been registered');
     }
     pendingEmail = email;

@@ -31,3 +31,32 @@ delete from cubby.progress_events where user_id = $1;
 
 -- name: DeleteUserSettings :exec
 delete from cubby.settings where user_id = $1;
+
+-- name: MoveUserGoals :exec
+update cubby.goals set user_id = @to_user where user_id = @from_user;
+
+-- name: MoveUserProgress :exec
+update cubby.progress_events set user_id = @to_user where user_id = @from_user;
+
+-- An account that finished onboarding keeps its settings. Otherwise the guest's replace them.
+-- name: MoveUserSettings :exec
+with moved as (
+  delete from cubby.settings s where s.user_id = @from_user returning s.*
+)
+insert into cubby.settings (
+  user_id, savings_target_mode, target_rate_bps, yearly_goal_cents, income_cents,
+  income_frequency, has_completed_onboarding, logo_tap_count
+)
+select
+  @to_user, moved.savings_target_mode, moved.target_rate_bps, moved.yearly_goal_cents,
+  moved.income_cents, moved.income_frequency, moved.has_completed_onboarding, moved.logo_tap_count
+from moved
+on conflict (user_id) do update set
+  savings_target_mode = excluded.savings_target_mode,
+  target_rate_bps = excluded.target_rate_bps,
+  yearly_goal_cents = excluded.yearly_goal_cents,
+  income_cents = excluded.income_cents,
+  income_frequency = excluded.income_frequency,
+  has_completed_onboarding = excluded.has_completed_onboarding,
+  logo_tap_count = excluded.logo_tap_count
+where not cubby.settings.has_completed_onboarding;

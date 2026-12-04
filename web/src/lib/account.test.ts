@@ -1,4 +1,6 @@
-import { isEmailAddress, isEmailCode } from '@/lib/account';
+import { AuthApiError } from '@supabase/supabase-js';
+
+import { isEmailAddress, isEmailCode, isEmailTaken } from '@/lib/account';
 
 describe('isEmailAddress', () => {
   it.each([
@@ -23,5 +25,17 @@ describe('isEmailCode', () => {
     ['abcdef', false],
   ])('%s is %s', (value, want) => {
     expect(isEmailCode(value)).toBe(want);
+  });
+});
+
+describe('isEmailTaken', () => {
+  it.each([
+    [new AuthApiError('taken', 422, 'email_exists'), true],
+    [new AuthApiError('taken', 422, 'user_already_exists'), true],
+    [new AuthApiError('invalid', 400, 'email_address_invalid'), false],
+    [new Error('email_exists'), false],
+    [null, false],
+  ])('reads %o as taken: %s', (error, taken) => {
+    expect(isEmailTaken(error)).toBe(taken);
   });
 });

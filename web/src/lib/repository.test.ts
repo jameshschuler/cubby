@@ -214,6 +214,34 @@ describe('repository', () => {
       await expect(repository.load()).rejects.toThrow();
     });
 
+    it('keeps no copy of a cancelled load', async () => {
+      const controller = new AbortController();
+      vi.stubGlobal(
+        'fetch',
+        (input: RequestInfo | URL, init: RequestInit = {}) =>
+          new Promise<Response>((resolve, reject) => {
+            if (init.signal?.aborted) {
+              reject(init.signal.reason);
+            }
+            init.signal?.addEventListener('abort', () => reject(init.signal?.reason));
+            setTimeout(() => resolve(fakeApiFetch(input, init)), 10);
+          })
+      );
+
+      const loading = repository.load(controller.signal);
+      controller.abort();
+
+      await expect(loading).rejects.toThrow();
+      expect(await offlineCopy.read()).toBeUndefined();
+    });
+
+    it('has no saved copy when storage fails', async () => {
+      await loadAndKeepCopy();
+      vi.spyOn(offlineCopy, 'read').mockRejectedValueOnce(new Error('storage unavailable'));
+
+      await expect(repository.savedCopy()).resolves.toBeUndefined();
+    });
+
     it('fails changes while offline', async () => {
       await loadAndKeepCopy();
       goOffline();

@@ -9,14 +9,18 @@ import {
   getAchievementStatuses,
   getNewlyUnlocked,
 } from '@/lib/achievements';
-import { appDataQuery } from '@/lib/queries';
+import { appDataQuery, isSavedCopy } from '@/lib/queries';
 
 export function AchievementToaster() {
-  const { data } = useSuspenseQuery(appDataQuery);
+  const { data, dataUpdatedAt } = useSuspenseQuery(appDataQuery);
+  const isCopy = isSavedCopy({ data, dataUpdatedAt });
   const navigate = useNavigate();
   const previousStatuses = useRef<AchievementStatusMap | null>(null);
 
   useEffect(() => {
+    if (isCopy) {
+      return;
+    }
     const statuses = getAchievementStatuses(data);
     const previous = previousStatuses.current;
     previousStatuses.current = statuses;
@@ -33,7 +37,7 @@ export function AchievementToaster() {
         action: { label: 'View', onClick: () => navigate({ to: '/achievements' }) },
       });
     }
-  }, [data, navigate]);
+  }, [data, isCopy, navigate]);
 
   return null;
 }

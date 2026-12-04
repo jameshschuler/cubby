@@ -7,13 +7,14 @@ import { AppTabBar } from '@/components/layout/AppTabBar';
 import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { PageLoadError } from '@/components/layout/PageLoadError';
 import { PageLoading } from '@/components/layout/PageLoading';
+import { SavedCopyBanner } from '@/components/layout/SavedCopyBanner';
 import { UpdatePrompt } from '@/components/layout/UpdatePrompt';
 import { Toaster } from '@/components/ui/sonner';
 import { useIsMobile } from '@/hooks/useIsMobile';
-import { appDataQuery } from '@/lib/queries';
+import { openAppData } from '@/lib/queries';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: ({ context }) => context.queryClient.query({ ...appDataQuery, staleTime: 'static' }),
+  loader: ({ context }) => openAppData(context.queryClient),
   pendingComponent: PageLoading,
   errorComponent: PageLoadError,
   component: RootLayout,
@@ -27,6 +28,7 @@ function RootLayout() {
       {!isMobile && <AppSidebar />}
       <main className="mx-auto w-full max-w-5xl min-w-0 flex-1 p-4 pb-24 md:p-6">
         <OfflineBanner />
+        <SavedCopyBanner />
         <Outlet />
       </main>
       {isMobile && <AppTabBar />}

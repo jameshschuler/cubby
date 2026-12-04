@@ -2,6 +2,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { offlineCopy } from '@/lib/offline-copy';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
 import { mockPhoneScreen } from '@/test/screen-width';
@@ -72,6 +73,60 @@ describe('root layout', () => {
     expect(within(nav).queryByRole('link', { name: 'Settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+  });
+
+  describe('while the API wakes up', () => {
+    beforeEach(async () => {
+      await repository.addGoal({
+        name: 'Emergency fund',
+        institution: 'Ally',
+        targetAmount: 2500,
+        isRecurring: true,
+        period: 'month',
+      });
+      const loaded = await repository.load();
+      await vi.waitFor(async () => expect(await offlineCopy.read()).toEqual(loaded));
+    });
+
+    it('shows the last loaded goals while it gets the latest', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => new Promise<Response>(() => {}))
+      );
+
+      renderApp('/');
+
+      expect(await screen.findByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Getting your latest goals');
+    });
+
+    it('swaps in the latest goals once they load', async () => {
+      await repository.addGoal({
+        name: 'New car',
+        institution: 'Ally',
+        targetAmount: 8000,
+        isRecurring: true,
+        period: 'month',
+      });
+
+      renderApp('/');
+
+      expect(await screen.findByRole('heading', { name: 'New car' })).toBeInTheDocument();
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
+    it('says when the latest goals fail to load and retries', async () => {
+      vi.spyOn(repository, 'load').mockRejectedValueOnce(new Error('internal server error'));
+
+      renderApp('/');
+
+      expect(await screen.findByText(/Cubby couldn't load your latest goals/)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+      await vi.waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+    });
   });
 
   describe('offline', () => {

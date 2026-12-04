@@ -1,13 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { appDataQuery } from '@/lib/queries';
+import { appDataQuery, isSavedCopy } from '@/lib/queries';
 import { repository } from '@/lib/repository';
-// Changes need the API. Offline they fail straight away instead of waiting to reconnect. Once one
-// is saved, the data reloads before the mutation finishes, so forms close on the updated screen.
-function useAppDataMutation<TInput>(mutationFn: (input: TInput) => Promise<void>) {
+
+// Changes need the API. Offline they fail straight away instead of waiting to reconnect. They also
+// fail on the saved copy, which may be older than the server. Once one is saved, the data reloads
+// before the mutation finishes, so forms close on the updated screen.
+function useAppDataMutation<TInput>(save: (input: TInput) => Promise<void>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn,
+    mutationFn: (input: TInput) => {
+      if (isSavedCopy(queryClient.getQueryState(appDataQuery.queryKey))) {
+        throw new Error('Your latest goals are still loading.');
+      }
+      return save(input);
+    },
     networkMode: 'always',
     onSuccess: () => queryClient.invalidateQueries({ queryKey: appDataQuery.queryKey }),
   });

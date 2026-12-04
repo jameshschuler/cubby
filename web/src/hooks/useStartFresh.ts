@@ -10,6 +10,7 @@ export function useStartFresh() {
   const navigate = useNavigate();
 
   return async (to: '/' | '/login') => {
+    await queryClient.cancelQueries();
     await offlineCopy.clear();
     await queryClient.resetQueries();
     await navigate({ to });

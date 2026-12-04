@@ -9,7 +9,8 @@ import userEvent from '@testing-library/user-event';
 import { Suspense } from 'react';
 
 import { useAddGoal } from '@/hooks/useAppDataMutations';
-import { appDataQuery } from '@/lib/queries';
+import { appDataQuery, openAppData } from '@/lib/queries';
+import { offlineCopy } from '@/lib/offline-copy';
 import { repository } from '@/lib/repository';
 
 function GoalList() {
@@ -42,9 +43,9 @@ function GoalList() {
   );
 }
 
-function renderGoalList() {
+function renderGoalList(queryClient = new QueryClient()) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <Suspense fallback={<p>Loading</p>}>
         <GoalList />
       </Suspense>
@@ -78,5 +79,22 @@ describe('useAppDataMutations', () => {
     await userEvent.click(addGoal);
 
     expect(await screen.findByText("Couldn't save")).toBeInTheDocument();
+  });
+
+  it('fails a change while showing the saved copy', async () => {
+    await offlineCopy.save(await repository.load());
+    const queryClient = new QueryClient();
+    await openAppData(queryClient);
+    const save = vi.spyOn(repository, 'addGoal');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {}))
+    );
+    renderGoalList(queryClient);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add goal' }));
+
+    expect(await screen.findByText("Couldn't save")).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { achievements } from '@/components/achievements/achievement-constants';
+import { offlineCopy } from '@/lib/offline-copy';
 import type { GoalInput } from '@/lib/repository';
 import { repository } from '@/lib/repository';
 import { renderApp } from '@/test/render-app';
@@ -81,6 +82,17 @@ describe('Achievements', () => {
     renderApp('/');
 
     await screen.findByRole('heading', { name: 'Home' });
+
+    expect(screen.queryByText('Achievement unlocked')).not.toBeInTheDocument();
+  });
+
+  it('does not announce achievements earned since the saved copy', async () => {
+    const copy = await repository.load();
+    await vi.waitFor(async () => expect(await offlineCopy.read()).toEqual(copy));
+    await repository.addGoal({ ...goalInput, isRecurring: true });
+    renderApp('/');
+
+    expect(await screen.findByRole('heading', { name: goalInput.name })).toBeInTheDocument();
 
     expect(screen.queryByText('Achievement unlocked')).not.toBeInTheDocument();
   });

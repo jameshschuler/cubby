@@ -48,7 +48,8 @@ describe('Stats', () => {
     await seedStats();
     renderApp('/stats');
 
-    expect((await screen.findByText('All-time savings')).parentElement).toHaveTextContent('$1,000');
+    const allTime = await screen.findByText('All-time savings');
+    await vi.waitFor(() => expect(allTime.parentElement).toHaveTextContent('$1,000'));
     expect(screen.getByText('Saved in 2025').parentElement).toHaveTextContent('$700');
   });
 

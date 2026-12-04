@@ -155,8 +155,8 @@ const sendJson = (method: string, body: unknown): RequestInit => ({
 const timeZoneParam = () =>
   `timeZone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`;
 
-async function fetchAppData(): Promise<AppData> {
-  const data = await api<ApiAppData>(`/data?${timeZoneParam()}`);
+async function fetchAppData(signal?: AbortSignal): Promise<AppData> {
+  const data = await api<ApiAppData>(`/data?${timeZoneParam()}`, { signal });
   return {
     goals: data.goals.map(fromApiGoal),
     progressEvents: data.progressEvents.map(fromApiProgressEvent),
@@ -165,10 +165,11 @@ async function fetchAppData(): Promise<AppData> {
 }
 
 // While the device is offline, falls back to the last data the API sent. Online, every failure
-// shows, so a broken server or bad config is never hidden behind old data.
-async function load(): Promise<AppData> {
+// shows, so a broken server or bad config is never hidden behind old data. A cancelled load saves
+// nothing, so it can't bring back a copy cleared on log out.
+async function load(signal?: AbortSignal): Promise<AppData> {
   try {
-    const data = await fetchAppData();
+    const data = await fetchAppData(signal);
     offlineCopy.save(data).catch(() => {});
     return data;
   } catch (error) {
@@ -187,6 +188,8 @@ async function change(path: string, init: RequestInit): Promise<void> {
 
 export const repository = {
   load,
+  // Without storage, the app waits for the API instead.
+  savedCopy: () => offlineCopy.read().catch(() => undefined),
   addGoal: (input: GoalInput) => change('/goals', sendJson('POST', toApiGoal(input))),
   updateGoal: ({ goalId, input }: { goalId: string; input: GoalInput }) =>
     change(`/goals/${goalId}?${timeZoneParam()}`, sendJson('PUT', toApiGoal(input))),

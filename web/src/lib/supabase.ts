@@ -69,7 +69,7 @@ export function loginErrorMessage(error: unknown): string {
   if (!isAuthError(error)) {
     return 'Something went wrong. Try again.';
   }
-  if (isAuthRetryableFetchError(error)) {
+  if (isAuthRetryableFetchError(error) && error.status === 0) {
     return "Couldn't reach Cubby. Check your connection and try again.";
   }
   return (error.code && authErrorMessages[error.code]) || error.message;

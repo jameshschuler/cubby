@@ -127,3 +127,13 @@ export function getGoalScheduleLabel(goal: Goal): string {
 
   return `Every ${period}`;
 }
+
+export function getGoalDetails(goal: Goal): [label: string, value: string][] {
+  const details: [string, string | undefined][] = [
+    ['Target', formatCurrency(goal.targetAmount)],
+    ['Schedule', getGoalScheduleLabel(goal)],
+    ['Institution', goal.institution],
+    ['Account type', goal.accountType && accountTypeLabels[goal.accountType]],
+  ];
+  return details.filter((detail): detail is [string, string] => Boolean(detail[1]));
+}

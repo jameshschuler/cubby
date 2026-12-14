@@ -216,42 +216,6 @@ func TestUpdateGoalRestartsAChangedSchedule(t *testing.T) {
 	}
 }
 
-func TestReplaceProgressKeepsScheduledContributions(t *testing.T) {
-	store, userID := newTestStore(t)
-	goal := createMonthlyGoal(t, store, userID)
-	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	recordContribution(t, store, userID, goal.ID, PeriodMonth, 20000, november, time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC))
-	addManual(t, store, userID, goal.ID, 5000, time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC))
-	addManual(t, store, userID, goal.ID, 7000, time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC))
-
-	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
-		UserID: userID, GoalID: goal.ID, AmountCents: 50000,
-		EventDate: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), FromDate: &november, ToDate: &december,
-	}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if total, count := progressTotal(t, store, userID); total != 57000 || count != 3 {
-		t.Fatalf("total = %d over %d events, want 57000 over 3 (November set to 50000, October kept)", total, count)
-	}
-}
-
-func TestReplaceProgressOnAnotherUsersGoal(t *testing.T) {
-	store, userID := newTestStore(t)
-	goal := createMonthlyGoal(t, store, userID)
-	_, otherUser := newTestStore(t)
-
-	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
-		UserID: otherUser, GoalID: goal.ID, AmountCents: 100, EventDate: time.Now(),
-	}, nil)
-
-	if !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
-	}
-}
-
 func TestCreateProgressEventOnAnotherUsersGoal(t *testing.T) {
 	store, userID := newTestStore(t)
 	goal := createMonthlyGoal(t, store, userID)
@@ -522,26 +486,6 @@ func TestChangesToAnotherUsersGoalRecordNothing(t *testing.T) {
 	}
 }
 
-func TestReplaceProgressCountsWhatCameDueUnderTheLock(t *testing.T) {
-	store, userID := newTestStore(t)
-	goal := createMonthlyGoal(t, store, userID)
-	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
-	december := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
-	var seen Goal
-
-	err := store.ReplaceProgress(context.Background(), ReplaceProgressParams{
-		UserID: userID, GoalID: goal.ID, AmountCents: 50000,
-		EventDate: time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC), FromDate: &november, ToDate: &december,
-	}, dueNovember(&seen))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if total, count := progressTotal(t, store, userID); total != 50000 || count != 2 {
-		t.Fatalf("total = %d over %d events, want 50000: November's 20000 scheduled plus 30000 manual", total, count)
-	}
-}
-
 func TestDeleteUserDataWaitsForASaveInProgress(t *testing.T) {
 	store, userID := newTestStore(t)
 	goal := createMonthlyGoal(t, store, userID)
@@ -588,4 +532,109 @@ func waitForBlockedQuery(t *testing.T, store *Store) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("the erase never waited for the save")
+}
+
+func onlyEvent(t *testing.T, store *Store, userID uuid.UUID) ProgressEvent {
+	t.Helper()
+	events, err := store.ListProgressEvents(context.Background(), userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 1 {
+		t.Fatalf("got %d events, want 1", len(events))
+	}
+	return events[0]
+}
+
+func TestUpdateProgressAmount(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	addManual(t, store, userID, goal.ID, 2500, time.Now())
+	event := onlyEvent(t, store, userID)
+
+	updated, err := store.UpdateProgressAmount(context.Background(), UpdateProgressAmountParams{
+		ID: event.ID, UserID: userID, AmountCents: 4000,
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.AmountCents != 4000 || !updated.EventDate.Equal(event.EventDate) {
+		t.Fatalf("updated %+v", updated)
+	}
+}
+
+func TestUpdateProgressAmountOfAnotherUsersEntry(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	addManual(t, store, userID, goal.ID, 2500, time.Now())
+	event := onlyEvent(t, store, userID)
+	_, otherUser := newTestStore(t)
+
+	_, err := store.UpdateProgressAmount(context.Background(), UpdateProgressAmountParams{
+		ID: event.ID, UserID: otherUser, AmountCents: 0,
+	})
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
+	}
+	if total, _ := progressTotal(t, store, userID); total != 2500 {
+		t.Fatalf("total = %d, want 2500", total)
+	}
+}
+
+func TestDeleteManualProgressEvent(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	addManual(t, store, userID, goal.ID, 2500, time.Now())
+	event := onlyEvent(t, store, userID)
+
+	source, err := store.DeleteManualProgressEvent(context.Background(), DeleteManualProgressEventParams{
+		ID: event.ID, UserID: userID,
+	})
+
+	if err != nil || source != ProgressSourceManual {
+		t.Fatalf("source = %q, err = %v", source, err)
+	}
+	if _, count := progressTotal(t, store, userID); count != 0 {
+		t.Fatalf("count = %d, want 0", count)
+	}
+}
+
+func TestDeleteManualProgressEventKeepsScheduledEntries(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	november := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	recordContribution(t, store, userID, goal.ID, PeriodMonth, 20000, november, time.Date(2026, 11, 15, 17, 0, 0, 0, time.UTC))
+	event := onlyEvent(t, store, userID)
+
+	source, err := store.DeleteManualProgressEvent(context.Background(), DeleteManualProgressEventParams{
+		ID: event.ID, UserID: userID,
+	})
+
+	if err != nil || source != ProgressSourceAutomatic {
+		t.Fatalf("source = %q, err = %v", source, err)
+	}
+	if _, count := progressTotal(t, store, userID); count != 1 {
+		t.Fatalf("count = %d, want 1", count)
+	}
+}
+
+func TestDeleteManualProgressEventOfAnotherUsersEntry(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	addManual(t, store, userID, goal.ID, 2500, time.Now())
+	event := onlyEvent(t, store, userID)
+	_, otherUser := newTestStore(t)
+
+	_, err := store.DeleteManualProgressEvent(context.Background(), DeleteManualProgressEventParams{
+		ID: event.ID, UserID: otherUser,
+	})
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
+	}
+	if _, count := progressTotal(t, store, userID); count != 1 {
+		t.Fatalf("count = %d, want 1", count)
+	}
 }

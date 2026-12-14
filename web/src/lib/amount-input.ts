@@ -18,6 +18,11 @@ export function parseNonNegativeAmount(value: string): number | null {
   return value.trim() && Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
+export function parsePositiveAmount(value: string): number | null {
+  const amount = parseNonNegativeAmount(value);
+  return amount && amount > 0 ? amount : null;
+}
+
 export function toAmountInputText(amount: number): string {
   return String(Math.round(amount * 100) / 100);
 }

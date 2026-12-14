@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -59,7 +60,9 @@ type fakeStore struct {
 	due           db.DueFunc
 	newEvent      *db.CreateProgressEventParams
 	recorded      *db.RecordAutomaticContributionsParams
-	replaced      *db.ReplaceProgressParams
+	editedEvent   *db.UpdateProgressAmountParams
+	deletedEvent  *db.DeleteManualProgressEventParams
+	eventSource   db.ProgressSource
 	savedSettings *db.UpdateSettingsParams
 	logoTaps      int
 	deletedUser   uuid.UUID
@@ -102,10 +105,14 @@ func (f *fakeStore) RecordAutomaticContributions(_ context.Context, arg db.Recor
 	return f.err
 }
 
-func (f *fakeStore) ReplaceProgress(_ context.Context, arg db.ReplaceProgressParams, due db.DueFunc) error {
-	f.due = due
-	f.replaced = &arg
-	return f.err
+func (f *fakeStore) UpdateProgressAmount(_ context.Context, arg db.UpdateProgressAmountParams) (db.ProgressEvent, error) {
+	f.editedEvent = &arg
+	return db.ProgressEvent{ID: arg.ID, GoalID: goalID, AmountCents: arg.AmountCents, Source: db.ProgressSourceManual}, f.err
+}
+
+func (f *fakeStore) DeleteManualProgressEvent(_ context.Context, arg db.DeleteManualProgressEventParams) (db.ProgressSource, error) {
+	f.deletedEvent = &arg
+	return cmp.Or(f.eventSource, db.ProgressSourceManual), f.err
 }
 
 func (f *fakeStore) GetOrCreateSettings(context.Context, uuid.UUID) (db.Settings, error) {
@@ -203,6 +210,7 @@ func TestRoutes(t *testing.T) {
 		{"health wrong method", http.MethodPost, "/health", http.StatusMethodNotAllowed},
 		{"unknown path", http.MethodGet, "/nope", http.StatusNotFound},
 		{"goal id that isn't a uuid", http.MethodDelete, "/api/v1/goals/nope", http.StatusNotFound},
+		{"contribution id that isn't a uuid", http.MethodDelete, "/api/v1/progress/nope", http.StatusNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

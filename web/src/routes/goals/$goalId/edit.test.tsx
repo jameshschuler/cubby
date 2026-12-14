@@ -23,7 +23,7 @@ describe('Edit goal', () => {
   it('fills the form and saves changes', async () => {
     await repository.addGoal(goalInput);
     const [goal] = (await repository.load()).goals;
-    renderApp(`/goals/${goal.id}`);
+    renderApp(`/goals/${goal.id}/edit`);
 
     const name = await screen.findByLabelText('Account name');
     expect(name).toHaveValue('Emergency fund');
@@ -35,6 +35,7 @@ describe('Edit goal', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save goal' }));
 
     expect(await screen.findByRole('heading', { name: 'Rainy day fund' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Contribution history' })).toBeInTheDocument();
     expect((await repository.load()).goals[0]).toMatchObject({
       name: 'Rainy day fund',
     });
@@ -43,14 +44,14 @@ describe('Edit goal', () => {
   it('turns off the scheduled contribution', async () => {
     await repository.addGoal(goalInput);
     const [goal] = (await repository.load()).goals;
-    renderApp(`/goals/${goal.id}`);
+    renderApp(`/goals/${goal.id}/edit`);
 
     await userEvent.click(
       await screen.findByRole('checkbox', { name: 'Add a scheduled contribution' })
     );
     await userEvent.click(screen.getByRole('button', { name: 'Save goal' }));
 
-    await screen.findByRole('heading', { name: 'Goals' });
+    await screen.findByRole('heading', { name: 'Contribution history' });
     expect((await repository.load()).goals[0]).toMatchObject({
       autoContributionAmount: undefined,
       autoContributionDay: undefined,
@@ -58,7 +59,7 @@ describe('Edit goal', () => {
   });
 
   it('explains when the goal no longer exists', async () => {
-    renderApp('/goals/missing-goal');
+    renderApp('/goals/missing-goal/edit');
 
     expect(await screen.findByRole('heading', { name: 'Goal not found' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to goals' })).toHaveAttribute('href', '/goals');

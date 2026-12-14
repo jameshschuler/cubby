@@ -71,12 +71,7 @@ describe('repository', () => {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     await repository.updateGoal({ goalId: goals[0].id, input: goalInput });
-    await repository.replaceGoalProgress({
-      goalId: goals[0].id,
-      amount: 300,
-      view: 'month',
-      anchorDate: new Date(),
-    });
+    await repository.deleteGoal({ goalId: goals[0].id, removeAssociatedData: false });
 
     expect(request(0).url.searchParams.get('timeZone')).toBe(timeZone);
     expect(request(1).url.searchParams.get('timeZone')).toBe(timeZone);
@@ -110,41 +105,44 @@ describe('repository', () => {
     });
   });
 
-  it('replaces progress within the viewed period', async () => {
+  it('adds a contribution dated in the viewed period', async () => {
     await repository.addGoal(goalInput);
     const { goals } = await repository.load();
     const request = spyOnRequests();
-    const anchorDate = new Date(2026, 10, 18);
 
-    await repository.replaceGoalProgress({
+    await repository.addProgress({
       goalId: goals[0].id,
-      amount: 300,
+      amount: 125.5,
       view: 'month',
-      anchorDate,
+      anchorDate: new Date(2026, 10, 18),
     });
 
     expect(request(0).body).toEqual({
-      amountCents: 30000,
+      amountCents: 12550,
       eventDate: new Date(2026, 10, 1, 12).toISOString(),
-      from: new Date(2026, 10, 1).toISOString(),
-      to: new Date(2026, 11, 1).toISOString(),
     });
   });
 
-  it('replaces all of a one-time goal’s progress', async () => {
-    await repository.addGoal({ ...goalInput, isRecurring: false });
+  it('changes and deletes a single contribution', async () => {
+    await repository.addGoal(goalInput);
     const { goals } = await repository.load();
-    const request = spyOnRequests();
+    const add = (amount: number) =>
+      repository.addProgress({
+        goalId: goals[0].id,
+        amount,
+        view: 'one-time',
+        anchorDate: new Date(),
+      });
+    await add(100);
+    await add(200);
+    const [newest, oldest] = (await repository.load()).progressEvents;
 
-    await repository.replaceGoalProgress({
-      goalId: goals[0].id,
-      amount: 300,
-      view: 'one-time',
-      anchorDate: new Date(),
-    });
+    await repository.updateProgress({ eventId: newest.id, amount: 250.25 });
+    await repository.deleteProgress(oldest.id);
 
-    expect(request(0).body).not.toHaveProperty('from');
-    expect(request(0).body).not.toHaveProperty('to');
+    expect((await repository.load()).progressEvents).toEqual([
+      expect.objectContaining({ id: newest.id, amount: 250.25 }),
+    ]);
   });
 
   it.each([

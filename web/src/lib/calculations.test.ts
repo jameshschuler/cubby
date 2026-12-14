@@ -1,7 +1,6 @@
 import {
   getIncomeAmountForSelectedYear,
   getManualEntryDate,
-  getPeriodRange,
   getSavingsRateForSelectedYear,
   getSavingsRateForView,
   getTargetSavedAmountForView,
@@ -20,16 +19,6 @@ function createRecurringGoal(overrides: Partial<Goal> = {}): Goal {
     ...overrides,
   });
 }
-
-describe('getPeriodRange', () => {
-  it.each([
-    ['week', new Date(2026, 11, 2), new Date(2026, 10, 29), new Date(2026, 11, 6)],
-    ['month', new Date(2026, 0, 31), new Date(2026, 0, 1), new Date(2026, 1, 1)],
-    ['year', new Date(2026, 5, 15), new Date(2026, 0, 1), new Date(2027, 0, 1)],
-  ] as const)('covers the %s holding the date, up to the next one', (view, anchor, from, to) => {
-    expect(getPeriodRange(view, anchor)).toEqual({ from, to });
-  });
-});
 
 describe('getManualEntryDate', () => {
   const now = new Date(2026, 11, 2, 9, 30);

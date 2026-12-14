@@ -31,18 +31,23 @@ order by g.id, due.period, due.period_start
 for key share of g
 on conflict (user_id, goal_id, period, period_start) where period_start is not null do nothing;
 
--- name: SumAutomaticProgress :one
-select coalesce(sum(amount_cents), 0)::bigint from cubby.progress_events
-where user_id = @user_id and goal_id = @goal_id and source = 'automatic'
-  and (sqlc.narg(from_date)::timestamptz is null or event_date >= sqlc.narg(from_date))
-  and (sqlc.narg(to_date)::timestamptz is null or event_date < sqlc.narg(to_date));
-
--- name: DeleteManualProgress :exec
-delete from cubby.progress_events
-where user_id = @user_id and goal_id = @goal_id and source = 'manual'
-  and (sqlc.narg(from_date)::timestamptz is null or event_date >= sqlc.narg(from_date))
-  and (sqlc.narg(to_date)::timestamptz is null or event_date < sqlc.narg(to_date));
-
 -- name: DeleteGoalProgress :exec
 delete from cubby.progress_events
 where user_id = @user_id and goal_id = @goal_id;
+
+-- name: UpdateProgressAmount :one
+update cubby.progress_events set amount_cents = @amount_cents
+where id = @id and user_id = @user_id
+returning *;
+
+-- Deletes only manual entries, since a deleted scheduled one would be recorded again. Returns the
+-- entry's source, so callers can tell a scheduled entry from a missing one.
+-- name: DeleteManualProgressEvent :one
+with target as (
+  select p.id, p.source from cubby.progress_events p where p.id = @id and p.user_id = @user_id
+), deleted as (
+  delete from cubby.progress_events e
+  using target t
+  where e.id = t.id and t.source = 'manual'
+)
+select source from target;

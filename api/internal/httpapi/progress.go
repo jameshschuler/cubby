@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/cubby/api/internal/auth"
 	"github.com/jameshschuler/cubby/api/internal/db"
@@ -47,49 +49,65 @@ func (s *Server) addProgress(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// replaceProgress sets a goal's total from `from` up to `to` (or for all time, without them).
-func (s *Server) replaceProgress(w http.ResponseWriter, r *http.Request) error {
-	goalID, err := goalIDParam(r)
+var errProgressNotFound = notFound("contribution not found")
+
+func (s *Server) updateProgress(w http.ResponseWriter, r *http.Request) error {
+	eventID, err := eventIDParam(r)
 	if err != nil {
 		return err
 	}
 	var body struct {
-		AmountCents int64      `json:"amountCents"`
-		EventDate   time.Time  `json:"eventDate"`
-		From        *time.Time `json:"from"`
-		To          *time.Time `json:"to"`
+		AmountCents *int64 `json:"amountCents"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
 	}
-	if body.EventDate.IsZero() {
-		return badRequest("eventDate is required")
+	if body.AmountCents == nil {
+		return badRequest("amountCents is required")
 	}
-	if (body.From == nil) != (body.To == nil) || (body.From != nil && !body.From.Before(*body.To)) {
-		return badRequest("from and to must both be set, with from before to, or both left out")
+
+	event, err := s.store.UpdateProgressAmount(r.Context(), db.UpdateProgressAmountParams{
+		ID:          eventID,
+		UserID:      auth.FromContext(r.Context()).ID,
+		AmountCents: *body.AmountCents,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errProgressNotFound
 	}
-	if body.From != nil && (body.EventDate.Before(*body.From) || !body.EventDate.Before(*body.To)) {
-		return badRequest("eventDate must be between from and to")
+	if err != nil {
+		return fmt.Errorf("update progress: %w", err)
 	}
-	due, err := s.dueFunc(r)
+	httpjson.Write(w, http.StatusOK, newProgressEventResponse(event))
+	return nil
+}
+
+func (s *Server) deleteProgress(w http.ResponseWriter, r *http.Request) error {
+	eventID, err := eventIDParam(r)
 	if err != nil {
 		return err
 	}
 
-	err = s.store.ReplaceProgress(r.Context(), db.ReplaceProgressParams{
-		UserID:      auth.FromContext(r.Context()).ID,
-		GoalID:      goalID,
-		AmountCents: body.AmountCents,
-		EventDate:   body.EventDate,
-		FromDate:    body.From,
-		ToDate:      body.To,
-	}, due)
+	source, err := s.store.DeleteManualProgressEvent(r.Context(), db.DeleteManualProgressEventParams{
+		ID:     eventID,
+		UserID: auth.FromContext(r.Context()).ID,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errGoalNotFound
+		return errProgressNotFound
 	}
 	if err != nil {
-		return fmt.Errorf("replace progress: %w", err)
+		return fmt.Errorf("delete progress: %w", err)
+	}
+	if source == db.ProgressSourceAutomatic {
+		return conflict("scheduled contributions can't be deleted; set the amount to 0 instead")
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func eventIDParam(r *http.Request) (uuid.UUID, error) {
+	eventID, err := uuid.Parse(chi.URLParam(r, "eventID"))
+	if err != nil {
+		return uuid.Nil, errProgressNotFound
+	}
+	return eventID, nil
 }

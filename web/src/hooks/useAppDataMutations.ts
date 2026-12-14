@@ -36,8 +36,12 @@ export function useAddProgress() {
   return useAppDataMutation(repository.addProgress);
 }
 
-export function useReplaceGoalProgress() {
-  return useAppDataMutation(repository.replaceGoalProgress);
+export function useUpdateProgress() {
+  return useAppDataMutation(repository.updateProgress);
+}
+
+export function useDeleteProgress() {
+  return useAppDataMutation(repository.deleteProgress);
 }
 
 export function useUpdateSettings() {

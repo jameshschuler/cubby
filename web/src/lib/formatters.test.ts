@@ -1,9 +1,4 @@
-import {
-  formatCompactCurrency,
-  formatCurrency,
-  formatPercent,
-  formatUpdatedDate,
-} from '@/lib/formatters';
+import { formatCompactCurrency, formatCurrency, formatPercent, formatDate } from '@/lib/formatters';
 
 describe('formatCurrency', () => {
   it.each([
@@ -21,17 +16,17 @@ describe('formatPercent', () => {
   });
 });
 
-describe('formatUpdatedDate', () => {
+describe('formatDate', () => {
   const now = new Date(2026, 10, 26);
 
   it('leaves out the year for dates in the current year', () => {
-    expect(formatUpdatedDate(new Date(2026, 2, 4).toISOString(), now)).toBe(
+    expect(formatDate(new Date(2026, 2, 4).toISOString(), now)).toBe(
       new Date(2026, 2, 4).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
     );
   });
 
   it('includes the year for older dates', () => {
-    expect(formatUpdatedDate(new Date(2025, 2, 4).toISOString(), now)).toContain('2025');
+    expect(formatDate(new Date(2025, 2, 4).toISOString(), now)).toContain('2025');
   });
 });
 

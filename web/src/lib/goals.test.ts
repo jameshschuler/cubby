@@ -1,5 +1,6 @@
 import {
   getDisplayedGoalProgress,
+  getGoalDetails,
   getGoalScheduleLabel,
   getGoalsForView,
   getAccountTypeTag,
@@ -125,5 +126,31 @@ describe('getGoalScheduleLabel', () => {
         createGoal({ isRecurring: true, period: 'month', autoContributionAmount: 150 })
       )
     ).toBe('$150 / month scheduled');
+  });
+});
+
+describe('getGoalDetails', () => {
+  it('lists every detail the goal has', () => {
+    const goal = createGoal({
+      targetAmount: 7000,
+      isRecurring: true,
+      period: 'year',
+      institution: 'Fidelity',
+      accountType: 'roth ira',
+    });
+
+    expect(getGoalDetails(goal)).toEqual([
+      ['Target', '$7,000'],
+      ['Schedule', 'Every year'],
+      ['Institution', 'Fidelity'],
+      ['Account type', 'Roth IRA'],
+    ]);
+  });
+
+  it('leaves out a missing institution and account type', () => {
+    expect(getGoalDetails(createGoal({ targetAmount: 1800 }))).toEqual([
+      ['Target', '$1,800'],
+      ['Schedule', 'One-time'],
+    ]);
   });
 });

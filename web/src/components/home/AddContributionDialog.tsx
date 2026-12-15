@@ -3,17 +3,17 @@ import { ResponsiveDialog } from '@/components/layout/ResponsiveDialog';
 import { useHomeContext } from '@/contexts/home-context';
 
 export function AddContributionDialog() {
-  const { addingGoal, isAdding, addingSession, periodLabel, stopAdding } = useHomeContext();
-  const goalName = addingGoal ? addingGoal.name : '';
+  const { addingRow, isAdding, addingSession, periodLabel, stopAdding } = useHomeContext();
+  const goalName = addingRow ? addingRow.goal.name : '';
 
   return (
     <ResponsiveDialog
-      open={isAdding && addingGoal !== null}
+      open={isAdding && addingRow !== null}
       onOpenChange={(open) => !open && stopAdding()}
       title="Add contribution"
       description={periodLabel ? `${goalName} · ${periodLabel}` : goalName}
     >
-      {addingGoal && <AddContributionForm key={addingSession} goalId={addingGoal.id} />}
+      {addingRow && <AddContributionForm key={addingSession} />}
     </ResponsiveDialog>
   );
 }

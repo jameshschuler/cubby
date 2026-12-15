@@ -28,7 +28,7 @@ export interface HomeContextValue {
   savingsRate: number | null;
   savingsTargetLabel: string | null;
   showOnboarding: boolean;
-  addingGoal: Goal | null;
+  addingRow: GoalProgressRow | null;
   isAdding: boolean;
   addingSession: number;
   selectView: (view: GoalDisplayFilter) => void;
@@ -85,7 +85,7 @@ export function HomeProvider({ children }: PropsWithChildren) {
     ),
     savingsTargetLabel: getSavingsTargetLabel(data.settings),
     showOnboarding: shouldShowOnboarding(data),
-    addingGoal: goalRows.find((row) => row.goal.id === addingGoalId)?.goal ?? null,
+    addingRow: goalRows.find((row) => row.goal.id === addingGoalId) ?? null,
     selectView,
     movePeriod,
     isAdding,

@@ -6,6 +6,7 @@ import {
   getAccountTypeTag,
   getProgressPercent,
   getProgressStatus,
+  getRemainingAmount,
   groupByInstitution,
 } from '@/lib/goals';
 import { createGoal, createProgressEvent } from '@/test/factories';
@@ -63,6 +64,8 @@ describe('getProgressPercent', () => {
     [250, 200, 125],
     [100_000, 10, 999],
     [100, 0, 0],
+    [995, 1000, 99],
+    [0.7 + 0.1, 0.8, 100],
   ])('progress %d of %d is %d%%', (progress, target, expected) => {
     expect(getProgressPercent(progress, target)).toBe(expected);
   });
@@ -152,5 +155,17 @@ describe('getGoalDetails', () => {
       ['Target', '$1,800'],
       ['Schedule', 'One-time'],
     ]);
+  });
+});
+
+describe('getRemainingAmount', () => {
+  it.each([
+    [350, 1000, 650],
+    [0, 1000, 1000],
+    [1000, 1000, 0],
+    [1200, 1000, 0],
+    [0.1 + 0.2, 1, 0.7],
+  ])('leaves %s of %s at %s', (progress, target, expected) => {
+    expect(getRemainingAmount(progress, target)).toBe(expected);
   });
 });

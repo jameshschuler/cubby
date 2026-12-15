@@ -89,6 +89,49 @@ describe('Home', () => {
     ).toBeInTheDocument();
   });
 
+  async function addMonthlyGoalWithProgress(amount: number) {
+    await repository.addGoal(monthlyGoal);
+    const [goal] = (await repository.load()).goals;
+    await repository.addProgress({
+      goalId: goal.id,
+      amount,
+      view: 'month',
+      anchorDate: new Date(),
+    });
+  }
+
+  it('marks a goal as completed by adding what is left', async () => {
+    await addMonthlyGoalWithProgress(250);
+    renderApp('/');
+    const goal = (await screen.findByRole('heading', { name: 'Emergency fund' })).closest('li')!;
+    await vi.waitFor(() => expect(within(goal).getByText('25% complete')).toBeInTheDocument());
+
+    await userEvent.click(
+      within(goal).getByRole('button', { name: 'Add contribution to Emergency fund' })
+    );
+    expect(await screen.findByText('left to reach the target')).toHaveTextContent('$750');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as completed' }));
+
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(goal).getByText('Complete')).toBeInTheDocument();
+    const amounts = (await repository.load()).progressEvents.map((event) => event.amount);
+    expect(amounts.sort((a, b) => a - b)).toEqual([250, 750]);
+  });
+
+  it('offers no way to complete a goal that is already complete', async () => {
+    await addMonthlyGoalWithProgress(1000);
+    renderApp('/');
+    const goal = (await screen.findByRole('heading', { name: 'Emergency fund' })).closest('li')!;
+    await vi.waitFor(() => expect(within(goal).getByText('Complete')).toBeInTheDocument());
+
+    await userEvent.click(
+      within(goal).getByRole('button', { name: 'Add contribution to Emergency fund' })
+    );
+
+    expect(await screen.findByLabelText('Amount')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as completed' })).not.toBeInTheDocument();
+  });
+
   it('adds each contribution on top of what is already saved', async () => {
     await repository.addGoal(monthlyGoal);
     renderApp('/');

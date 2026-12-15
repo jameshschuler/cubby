@@ -79,7 +79,12 @@ export function getProgressPercent(progress: number, targetAmount: number): numb
     return 0;
   }
 
-  return Math.min(Math.max(0, Math.round((progress / targetAmount) * 100)), MAX_PROGRESS_PERCENT);
+  const percent = Math.floor((Math.round(progress * 100) * 100) / Math.round(targetAmount * 100));
+  return Math.min(Math.max(0, percent), MAX_PROGRESS_PERCENT);
+}
+
+export function getRemainingAmount(progress: number, targetAmount: number): number {
+  return Math.max(0, Math.round((targetAmount - progress) * 100) / 100);
 }
 
 export function getProgressStatus(percent: number): string {

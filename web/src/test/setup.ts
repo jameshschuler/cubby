@@ -48,6 +48,9 @@ Element.prototype.setPointerCapture = () => {};
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.hasPointerCapture = () => false;
 
+// jsdom has no layout; the code input calls this to look for password manager badges.
+document.elementFromPoint = () => null;
+
 // Toasts live in a module-level store, so clear them between tests.
 afterEach(() => {
   toast.dismiss();

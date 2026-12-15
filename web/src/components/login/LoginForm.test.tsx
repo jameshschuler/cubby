@@ -43,6 +43,16 @@ describe('LoginForm', () => {
     expect(guestToken !== null).toBe(movesGuestData);
   });
 
+  it('takes only digits, up to the length of a code', async () => {
+    render(<LoginForm onLoggedIn={vi.fn()} />);
+    await sendCode('alex@example.com');
+    const code = await screen.findByLabelText('Code');
+
+    await userEvent.type(code, '12ab34-5678');
+
+    expect(code).toHaveValue('123456');
+  });
+
   it('shows an error when finishing up fails after the code is accepted', async () => {
     render(<LoginForm onLoggedIn={vi.fn().mockRejectedValue(new Error('offline'))} />);
     await sendCode('alex@example.com');

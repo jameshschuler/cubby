@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // These tests need a migrated database, so they run only when TEST_DATABASE_URL is set.
@@ -21,7 +20,7 @@ func newTestStore(t *testing.T) (*Store, uuid.UUID) {
 		t.Skip("TEST_DATABASE_URL is not set")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
+	pool, err := NewPool(ctx, url)
 	if err != nil {
 		t.Fatal(err)
 	}

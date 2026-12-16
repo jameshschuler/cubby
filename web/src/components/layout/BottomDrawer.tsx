@@ -8,12 +8,14 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from '@/components/ui/drawer';
+import { cn } from '@/lib/utils';
 
 interface BottomDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  fullHeight?: boolean;
 }
 
 export function BottomDrawer({
@@ -21,12 +23,20 @@ export function BottomDrawer({
   onOpenChange,
   title,
   description,
+  fullHeight = false,
   children,
 }: PropsWithChildren<BottomDrawerProps>) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} showSwipeHandle>
       <DrawerPrimitive.VirtualKeyboardProvider>
-        <DrawerContent className="data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-6rem-var(--drawer-keyboard-inset,0px))] data-[swipe-direction=down]:bottom-(--drawer-keyboard-inset,0px)">
+        <DrawerContent
+          className={cn(
+            'data-[swipe-direction=down]:bottom-(--drawer-keyboard-inset,0px)',
+            fullHeight
+              ? 'h-[calc(100dvh-var(--drawer-keyboard-inset,0px))] max-h-none pt-[env(safe-area-inset-top)] data-[swipe-direction=down]:rounded-t-none'
+              : 'data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-6rem-var(--drawer-keyboard-inset,0px))]'
+          )}
+        >
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
             {description && <DrawerDescription>{description}</DrawerDescription>}

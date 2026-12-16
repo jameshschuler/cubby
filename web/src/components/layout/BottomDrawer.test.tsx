@@ -42,4 +42,18 @@ describe('BottomDrawer', () => {
       );
     });
   });
+
+  it.each([
+    { fullHeight: true, fillsScreen: true },
+    { fullHeight: false, fillsScreen: false },
+  ])('fills the screen height only when asked: $fullHeight', ({ fullHeight, fillsScreen }) => {
+    render(
+      <BottomDrawer open onOpenChange={vi.fn()} title="Add contribution" fullHeight={fullHeight}>
+        <Input aria-label="Amount" />
+      </BottomDrawer>
+    );
+
+    const popup = document.querySelector('[data-slot="drawer-popup"]');
+    expect(popup?.classList.contains('max-h-none')).toBe(fillsScreen);
+  });
 });

@@ -12,6 +12,7 @@ export function AddContributionDialog() {
       onOpenChange={(open) => !open && stopAdding()}
       title="Add contribution"
       description={periodLabel ? `${goalName} · ${periodLabel}` : goalName}
+      fullHeight
     >
       {addingRow && <AddContributionForm key={addingSession} />}
     </ResponsiveDialog>

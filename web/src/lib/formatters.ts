@@ -16,7 +16,7 @@ export function formatPercent(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
 }
 
-export function formatUpdatedDate(isoDate: string, now = new Date()): string {
+export function formatDate(isoDate: string, now = new Date()): string {
   const date = new Date(isoDate);
 
   return date.toLocaleDateString(undefined, {

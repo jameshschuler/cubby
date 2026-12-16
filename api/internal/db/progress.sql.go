@@ -67,28 +67,29 @@ func (q *Queries) DeleteGoalProgress(ctx context.Context, arg DeleteGoalProgress
 	return err
 }
 
-const deleteManualProgress = `-- name: DeleteManualProgress :exec
-delete from cubby.progress_events
-where user_id = $1 and goal_id = $2 and source = 'manual'
-  and ($3::timestamptz is null or event_date >= $3)
-  and ($4::timestamptz is null or event_date < $4)
+const deleteManualProgressEvent = `-- name: DeleteManualProgressEvent :one
+with target as (
+  select p.id, p.source from cubby.progress_events p where p.id = $1 and p.user_id = $2
+), deleted as (
+  delete from cubby.progress_events e
+  using target t
+  where e.id = t.id and t.source = 'manual'
+)
+select source from target
 `
 
-type DeleteManualProgressParams struct {
-	UserID   uuid.UUID
-	GoalID   uuid.UUID
-	FromDate *time.Time
-	ToDate   *time.Time
+type DeleteManualProgressEventParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
 }
 
-func (q *Queries) DeleteManualProgress(ctx context.Context, arg DeleteManualProgressParams) error {
-	_, err := q.db.Exec(ctx, deleteManualProgress,
-		arg.UserID,
-		arg.GoalID,
-		arg.FromDate,
-		arg.ToDate,
-	)
-	return err
+// Deletes only manual entries, since a deleted scheduled one would be recorded again. Returns the
+// entry's source, so callers can tell a scheduled entry from a missing one.
+func (q *Queries) DeleteManualProgressEvent(ctx context.Context, arg DeleteManualProgressEventParams) (ProgressSource, error) {
+	row := q.db.QueryRow(ctx, deleteManualProgressEvent, arg.ID, arg.UserID)
+	var source ProgressSource
+	err := row.Scan(&source)
+	return source, err
 }
 
 const listProgressEvents = `-- name: ListProgressEvents :many
@@ -167,28 +168,31 @@ func (q *Queries) RecordAutomaticContributions(ctx context.Context, arg RecordAu
 	return err
 }
 
-const sumAutomaticProgress = `-- name: SumAutomaticProgress :one
-select coalesce(sum(amount_cents), 0)::bigint from cubby.progress_events
-where user_id = $1 and goal_id = $2 and source = 'automatic'
-  and ($3::timestamptz is null or event_date >= $3)
-  and ($4::timestamptz is null or event_date < $4)
+const updateProgressAmount = `-- name: UpdateProgressAmount :one
+update cubby.progress_events set amount_cents = $1
+where id = $2 and user_id = $3
+returning id, user_id, goal_id, amount_cents, event_date, source, period, period_start, created_at
 `
 
-type SumAutomaticProgressParams struct {
-	UserID   uuid.UUID
-	GoalID   uuid.UUID
-	FromDate *time.Time
-	ToDate   *time.Time
+type UpdateProgressAmountParams struct {
+	AmountCents int64
+	ID          uuid.UUID
+	UserID      uuid.UUID
 }
 
-func (q *Queries) SumAutomaticProgress(ctx context.Context, arg SumAutomaticProgressParams) (int64, error) {
-	row := q.db.QueryRow(ctx, sumAutomaticProgress,
-		arg.UserID,
-		arg.GoalID,
-		arg.FromDate,
-		arg.ToDate,
+func (q *Queries) UpdateProgressAmount(ctx context.Context, arg UpdateProgressAmountParams) (ProgressEvent, error) {
+	row := q.db.QueryRow(ctx, updateProgressAmount, arg.AmountCents, arg.ID, arg.UserID)
+	var i ProgressEvent
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.GoalID,
+		&i.AmountCents,
+		&i.EventDate,
+		&i.Source,
+		&i.Period,
+		&i.PeriodStart,
+		&i.CreatedAt,
 	)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
+	return i, err
 }

@@ -44,16 +44,20 @@ describe('Goals', () => {
     expect(await screen.findByText('No goals yet')).toBeInTheDocument();
   });
 
-  it('lists goals with a link to edit each one', async () => {
+  it('lists goals with links to open and edit each one', async () => {
     const goal = await addGoalWithProgress();
     renderApp('/goals');
 
     expect(await screen.findByRole('heading', { name: 'Vacation' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'bonus' })).toBeInTheDocument();
     expect(screen.getByText('One-time')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Edit Vacation' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Vacation' })).toHaveAttribute(
       'href',
       `/goals/${goal.id}`
+    );
+    expect(screen.getByRole('link', { name: 'Edit Vacation' })).toHaveAttribute(
+      'href',
+      `/goals/${goal.id}/edit`
     );
   });
 

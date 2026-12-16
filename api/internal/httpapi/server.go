@@ -27,7 +27,8 @@ type Store interface {
 	ListProgressEvents(ctx context.Context, userID uuid.UUID) ([]db.ProgressEvent, error)
 	CreateProgressEvent(ctx context.Context, arg db.CreateProgressEventParams) (db.ProgressEvent, error)
 	RecordAutomaticContributions(ctx context.Context, arg db.RecordAutomaticContributionsParams) error
-	ReplaceProgress(ctx context.Context, arg db.ReplaceProgressParams, due db.DueFunc) error
+	UpdateProgressAmount(ctx context.Context, arg db.UpdateProgressAmountParams) (db.ProgressEvent, error)
+	DeleteManualProgressEvent(ctx context.Context, arg db.DeleteManualProgressEventParams) (db.ProgressSource, error)
 	GetOrCreateSettings(ctx context.Context, userID uuid.UUID) (db.Settings, error)
 	SaveSettings(ctx context.Context, arg db.UpdateSettingsParams) (db.Settings, error)
 	RegisterLogoTap(ctx context.Context, userID uuid.UUID) (db.Settings, error)
@@ -62,7 +63,8 @@ func NewHandler(store Store, authenticator Authenticator, allowedOrigins []strin
 		r.Put("/goals/{goalID}", handle(s.updateGoal))
 		r.Delete("/goals/{goalID}", handle(s.deleteGoal))
 		r.Post("/goals/{goalID}/progress", handle(s.addProgress))
-		r.Put("/goals/{goalID}/progress", handle(s.replaceProgress))
+		r.Patch("/progress/{eventID}", handle(s.updateProgress))
+		r.Delete("/progress/{eventID}", handle(s.deleteProgress))
 		r.Patch("/settings", handle(s.updateSettings))
 		r.Post("/settings/logo-taps", handle(s.registerLogoTap))
 		r.Post("/me/merge", handle(s.mergeUser))

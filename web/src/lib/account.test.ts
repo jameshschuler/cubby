@@ -18,9 +18,8 @@ describe('isEmailAddress', () => {
 describe('isEmailCode', () => {
   it.each([
     ['123456', true],
-    ['1234567890', true],
     ['12345', false],
-    ['12345678901', false],
+    ['1234567', false],
     ['12 345', false],
     ['abcdef', false],
   ])('%s is %s', (value, want) => {

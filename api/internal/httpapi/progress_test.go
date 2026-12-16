@@ -2,11 +2,11 @@ package httpapi
 
 import (
 	"net/http"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jameshschuler/cubby/api/internal/db"
 )
 
 func TestAddProgress(t *testing.T) {
@@ -54,71 +54,55 @@ func TestAddProgressToAGoalThatIsntTheUsers(t *testing.T) {
 	res.want(t, http.StatusNotFound)
 }
 
-func TestReplaceProgressForAPeriod(t *testing.T) {
+func TestUpdateProgress(t *testing.T) {
 	store := &fakeStore{}
 	srv := newTestServer(t, store)
 
-	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", `{
-		"amountCents": 50000, "eventDate": "2026-11-01T17:00:00Z",
-		"from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"
-	}`)
+	res := send(t, srv, http.MethodPatch, "/api/v1/progress/"+eventID.String(), `{"amountCents": 0}`)
 
-	res.want(t, http.StatusNoContent)
-	got := store.replaced
-	if got.GoalID != goalID || got.AmountCents != 50000 || got.FromDate == nil || got.ToDate == nil {
-		t.Fatalf("replaced %+v", got)
+	res.want(t, http.StatusOK)
+	got := store.editedEvent
+	if got.ID != eventID || got.UserID != testUser.ID || got.AmountCents != 0 {
+		t.Fatalf("updated %+v", got)
 	}
 }
 
-func TestReplaceProgressForAllTime(t *testing.T) {
+func TestUpdateProgressRequiresAnAmount(t *testing.T) {
 	store := &fakeStore{}
 	srv := newTestServer(t, store)
 
-	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC",
-		`{"amountCents": 0, "eventDate": "2026-11-01T17:00:00Z"}`).want(t, http.StatusNoContent)
-
-	if got := store.replaced; got.FromDate != nil || got.ToDate != nil {
-		t.Fatalf("replaced %+v, want no range", got)
+	send(t, srv, http.MethodPatch, "/api/v1/progress/"+eventID.String(), `{}`).want(t, http.StatusBadRequest)
+	if store.editedEvent != nil {
+		t.Fatalf("updated %+v", store.editedEvent)
 	}
 }
 
-func TestReplaceProgressRejectsAnOpenRange(t *testing.T) {
+func TestUpdateProgressThatIsntTheUsers(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
+
+	send(t, srv, http.MethodPatch, "/api/v1/progress/"+eventID.String(), `{"amountCents": 2500}`).
+		want(t, http.StatusNotFound)
+}
+
+func TestDeleteProgress(t *testing.T) {
 	tests := []struct {
-		name string
-		body string
+		name   string
+		store  *fakeStore
+		status int
 	}{
-		{"from without to", `{"amountCents": 100, "eventDate": "2026-11-01T17:00:00Z", "from": "2026-11-01T04:00:00Z"}`},
-		{"to before from", `{"amountCents": 100, "eventDate": "2026-11-01T17:00:00Z", "from": "2026-12-01T05:00:00Z", "to": "2026-11-01T04:00:00Z"}`},
-		{"no date", `{"amountCents": 100}`},
-		{"date after the range", `{"amountCents": 100, "eventDate": "2026-12-01T17:00:00Z", "from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"}`},
-		{"date before the range", `{"amountCents": 100, "eventDate": "2026-10-31T17:00:00Z", "from": "2026-11-01T04:00:00Z", "to": "2026-12-01T05:00:00Z"}`},
+		{"manual entry", &fakeStore{}, http.StatusNoContent},
+		{"scheduled entry", &fakeStore{eventSource: db.ProgressSourceAutomatic}, http.StatusConflict},
+		{"missing or another user's", &fakeStore{err: pgx.ErrNoRows}, http.StatusNotFound},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			store := &fakeStore{}
-			srv := newTestServer(t, store)
+			srv := newTestServer(t, tt.store)
 
-			send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", tt.body).want(t, http.StatusBadRequest)
-
-			if store.replaced != nil {
-				t.Fatal("progress was replaced")
+			send(t, srv, http.MethodDelete, "/api/v1/progress/"+eventID.String(), "").want(t, tt.status)
+			if got := tt.store.deletedEvent; got.ID != eventID || got.UserID != testUser.ID {
+				t.Fatalf("deleted %+v", got)
 			}
 		})
-	}
-}
-
-func TestReplaceProgressRecordsWhatCameDueFirst(t *testing.T) {
-	store := &fakeStore{}
-	srv := newTestServer(t, store)
-	goal := scheduledGoal(10000, "1", time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC))
-
-	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/progress?timeZone=UTC", `{
-		"amountCents": 50000, "eventDate": "2026-12-01T12:00:00Z",
-		"from": "2026-12-01T00:00:00Z", "to": "2027-01-01T00:00:00Z"
-	}`).want(t, http.StatusNoContent)
-
-	if got := dueAmounts(t, store.due, goal); !slices.Equal(got, []int64{10000}) {
-		t.Fatalf("due = %v, want December's contribution before replacing", got)
 	}
 }

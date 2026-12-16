@@ -2,7 +2,7 @@ import { HomeGoalsCard } from '@/components/home/HomeGoalsCard';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { HomeSummaryCard } from '@/components/home/HomeSummaryCard';
 import { PeriodNavigator } from '@/components/home/PeriodNavigator';
-import { UpdateContributionDialog } from '@/components/home/UpdateContributionDialog';
+import { AddContributionDialog } from '@/components/home/AddContributionDialog';
 import { ViewFilterTabs } from '@/components/home/ViewFilterTabs';
 import { FirstRunOnboardingCard } from '@/components/onboarding/FirstRunOnboardingCard';
 import { useHomeContext } from '@/contexts/home-context';
@@ -19,7 +19,7 @@ export function HomeScreen() {
         <HomeSummaryCard />
         {showOnboarding ? <FirstRunOnboardingCard /> : <HomeGoalsCard />}
       </div>
-      <UpdateContributionDialog />
+      <AddContributionDialog />
     </div>
   );
 }

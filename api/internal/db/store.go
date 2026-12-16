@@ -2,7 +2,6 @@ package db
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -74,45 +73,6 @@ func (s *Store) RemoveGoal(ctx context.Context, arg DeleteGoalParams, keepHistor
 			return nil
 		}
 		return q.DeleteGoalProgress(ctx, DeleteGoalProgressParams{UserID: arg.UserID, GoalID: arg.ID})
-	})
-}
-
-type ReplaceProgressParams struct {
-	UserID      uuid.UUID
-	GoalID      uuid.UUID
-	AmountCents int64
-	EventDate   time.Time
-	FromDate    *time.Time
-	ToDate      *time.Time
-}
-
-// ReplaceProgress sets a goal's total between FromDate and ToDate (or for all time, without them)
-// to AmountCents. Scheduled contributions stay, so the manual entries are replaced with one entry
-// for whatever the scheduled ones don't cover.
-func (s *Store) ReplaceProgress(ctx context.Context, arg ReplaceProgressParams, due DueFunc) error {
-	return s.inTx(ctx, func(q *Queries) error {
-		if err := lockAndRecordDue(ctx, q, arg.GoalID, arg.UserID, due); err != nil {
-			return err
-		}
-		automatic, err := q.SumAutomaticProgress(ctx, SumAutomaticProgressParams{
-			UserID: arg.UserID, GoalID: arg.GoalID, FromDate: arg.FromDate, ToDate: arg.ToDate,
-		})
-		if err != nil {
-			return err
-		}
-		if err := q.DeleteManualProgress(ctx, DeleteManualProgressParams{
-			UserID: arg.UserID, GoalID: arg.GoalID, FromDate: arg.FromDate, ToDate: arg.ToDate,
-		}); err != nil {
-			return err
-		}
-		manual := arg.AmountCents - automatic
-		if manual == 0 {
-			return nil
-		}
-		_, err = q.CreateProgressEvent(ctx, CreateProgressEventParams{
-			UserID: arg.UserID, GoalID: arg.GoalID, AmountCents: manual, EventDate: arg.EventDate,
-		})
-		return err
 	})
 }
 

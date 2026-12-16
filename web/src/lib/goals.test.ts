@@ -1,10 +1,12 @@
 import {
   getDisplayedGoalProgress,
+  getGoalDetails,
   getGoalScheduleLabel,
   getGoalsForView,
   getAccountTypeTag,
   getProgressPercent,
   getProgressStatus,
+  getRemainingAmount,
   groupByInstitution,
 } from '@/lib/goals';
 import { createGoal, createProgressEvent } from '@/test/factories';
@@ -62,6 +64,8 @@ describe('getProgressPercent', () => {
     [250, 200, 125],
     [100_000, 10, 999],
     [100, 0, 0],
+    [995, 1000, 99],
+    [0.7 + 0.1, 0.8, 100],
   ])('progress %d of %d is %d%%', (progress, target, expected) => {
     expect(getProgressPercent(progress, target)).toBe(expected);
   });
@@ -125,5 +129,43 @@ describe('getGoalScheduleLabel', () => {
         createGoal({ isRecurring: true, period: 'month', autoContributionAmount: 150 })
       )
     ).toBe('$150 / month scheduled');
+  });
+});
+
+describe('getGoalDetails', () => {
+  it('lists every detail the goal has', () => {
+    const goal = createGoal({
+      targetAmount: 7000,
+      isRecurring: true,
+      period: 'year',
+      institution: 'Fidelity',
+      accountType: 'roth ira',
+    });
+
+    expect(getGoalDetails(goal)).toEqual([
+      ['Target', '$7,000'],
+      ['Schedule', 'Every year'],
+      ['Institution', 'Fidelity'],
+      ['Account type', 'Roth IRA'],
+    ]);
+  });
+
+  it('leaves out a missing institution and account type', () => {
+    expect(getGoalDetails(createGoal({ targetAmount: 1800 }))).toEqual([
+      ['Target', '$1,800'],
+      ['Schedule', 'One-time'],
+    ]);
+  });
+});
+
+describe('getRemainingAmount', () => {
+  it.each([
+    [350, 1000, 650],
+    [0, 1000, 1000],
+    [1000, 1000, 0],
+    [1200, 1000, 0],
+    [0.1 + 0.2, 1, 0.7],
+  ])('leaves %s of %s at %s', (progress, target, expected) => {
+    expect(getRemainingAmount(progress, target)).toBe(expected);
   });
 });

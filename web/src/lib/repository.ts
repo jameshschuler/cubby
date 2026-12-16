@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import { getManualEntryDate, getPeriodRange } from '@/lib/calculations';
+import { getManualEntryDate } from '@/lib/calculations';
 import { offlineCopy } from '@/lib/offline-copy';
 import type {
   AccountType,
@@ -211,15 +211,9 @@ export const repository = {
         eventDate: getManualEntryDate(view, anchorDate, new Date()),
       })
     ),
-  replaceGoalProgress: ({ goalId, amount, view, anchorDate }: ProgressInput) =>
-    change(
-      `/goals/${goalId}/progress?${timeZoneParam()}`,
-      sendJson('PUT', {
-        amountCents: toCents(amount),
-        eventDate: getManualEntryDate(view, anchorDate, new Date()),
-        ...(view === 'one-time' ? {} : getPeriodRange(view, anchorDate)),
-      })
-    ),
+  updateProgress: ({ eventId, amount }: { eventId: string; amount: number }) =>
+    change(`/progress/${eventId}`, sendJson('PATCH', { amountCents: toCents(amount) })),
+  deleteProgress: (eventId: string) => change(`/progress/${eventId}`, { method: 'DELETE' }),
   updateSettings: (settings: Partial<UserSettings>) =>
     change('/settings', sendJson('PATCH', toApiSettings(settings))),
   registerLogoTap: () => change('/settings/logo-taps', { method: 'POST' }),

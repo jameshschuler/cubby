@@ -31,6 +31,10 @@ func forbidden(message string) error {
 	return apiError{status: http.StatusForbidden, message: message}
 }
 
+func conflict(message string) error {
+	return apiError{status: http.StatusConflict, message: message}
+}
+
 func notFound(message string) error {
 	return apiError{status: http.StatusNotFound, message: message}
 }

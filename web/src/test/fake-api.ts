@@ -33,12 +33,6 @@ type GoalBody = Omit<ApiGoal, 'id' | 'createdAt' | 'updatedAt'>;
 interface ProgressBody {
   amountCents: number;
   eventDate: string;
-  from?: string;
-  to?: string;
-}
-
-function inRange(event: ApiProgressEvent, { from, to }: ProgressBody) {
-  return !from || !to || (event.eventDate >= from && event.eventDate < to);
 }
 
 function addEvent(goalId: string, amountCents: number, eventDate: string) {
@@ -54,19 +48,23 @@ function addEvent(goalId: string, amountCents: number, eventDate: string) {
   return event;
 }
 
-function replaceProgress(goalId: string, body: ProgressBody) {
-  const covered = state.progressEvents.filter(
-    (event) => event.goalId === goalId && inRange(event, body)
-  );
-  const automatic = covered
-    .filter((event) => event.source === 'automatic')
-    .reduce((total, event) => total + event.amountCents, 0);
-  state.progressEvents = state.progressEvents.filter(
-    (event) => event.source === 'automatic' || !covered.includes(event)
-  );
-  if (body.amountCents !== automatic) {
-    addEvent(goalId, body.amountCents - automatic, body.eventDate);
+function changeProgress(method: string, eventId: string, body: Pick<ProgressBody, 'amountCents'>) {
+  const event = state.progressEvents.find((candidate) => candidate.id === eventId);
+  if (!event) {
+    return json({ error: 'contribution not found' }, 404);
   }
+  if (method === 'PATCH') {
+    event.amountCents = body.amountCents;
+    return json(event);
+  }
+  if (method !== 'DELETE') {
+    return json({ error: 'method not allowed' }, 405);
+  }
+  if (event.source === 'automatic') {
+    return json({ error: "scheduled contributions can't be deleted" }, 409);
+  }
+  state.progressEvents = state.progressEvents.filter((candidate) => candidate !== event);
+  return noContent();
 }
 
 function route(method: string, url: URL, body: unknown): Response {
@@ -104,6 +102,10 @@ function route(method: string, url: URL, body: unknown): Response {
     return json(state.settings);
   }
 
+  if (resource === 'progress') {
+    return changeProgress(method, goalId, body as Pick<ProgressBody, 'amountCents'>);
+  }
+
   if (resource === 'goals' && !goalId) {
     const now = new Date().toISOString();
     const created: ApiGoal = {
@@ -122,10 +124,6 @@ function route(method: string, url: URL, body: unknown): Response {
   }
 
   if (child === 'progress') {
-    if (method === 'PUT') {
-      replaceProgress(goal.id, body as ProgressBody);
-      return noContent();
-    }
     const { amountCents, eventDate } = body as ProgressBody;
     return json(addEvent(goal.id, amountCents, eventDate), 201);
   }
@@ -150,4 +148,22 @@ export async function fakeApiFetch(input: RequestInfo | URL, init: RequestInit =
   const response = route(init.method ?? 'GET', url, body);
   accounts.set(token, state);
   return response;
+}
+
+export function recordScheduledContribution(
+  goalId: string,
+  amountCents: number,
+  eventDate: string
+) {
+  const account = [...accounts.values()].find((data) =>
+    data.goals.some((goal) => goal.id === goalId)
+  )!;
+  account.progressEvents.unshift({
+    id: crypto.randomUUID(),
+    goalId,
+    amountCents,
+    eventDate,
+    source: 'automatic',
+    createdAt: eventDate,
+  });
 }

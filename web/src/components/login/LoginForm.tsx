@@ -1,10 +1,12 @@
+import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { type FormEvent, useState } from 'react';
 
 import { SendAgainButton } from '@/components/login/SendAgainButton';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { isEmailAddress, isEmailCode } from '@/lib/account';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
+import { emailCodeLength, isEmailAddress, isEmailCode } from '@/lib/account';
 import { loginErrorMessage, type SentCode, sendLoginCode, verifyLoginCode } from '@/lib/supabase';
 
 function getSubmitLabel(codeSent: boolean, isPending: boolean) {
@@ -54,11 +56,11 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
       send(email.trim());
       return;
     }
-    if (!isEmailCode(code.trim())) {
+    if (!isEmailCode(code)) {
       setError('Enter the code from the email.');
       return;
     }
-    run(async () => onLoggedIn(await verifyLoginCode(sent, code.trim())));
+    run(async () => onLoggedIn(await verifyLoginCode(sent, code)));
   };
 
   return (
@@ -66,18 +68,31 @@ export function LoginForm({ onLoggedIn }: LoginFormProps) {
       {sent ? (
         <Field data-invalid={error !== null}>
           <FieldLabel htmlFor="email-code">Code</FieldLabel>
-          <Input
+          <InputOTP
             id="email-code"
-            inputMode="numeric"
+            maxLength={emailCodeLength}
+            pattern={REGEXP_ONLY_DIGITS}
             autoComplete="one-time-code"
+            autoFocus
             value={code}
             readOnly={isPending}
             aria-invalid={error !== null}
-            onChange={(event) => {
-              setCode(event.target.value);
+            onChange={(value) => {
+              setCode(value);
               setError(null);
             }}
-          />
+          >
+            <InputOTPGroup className="gap-2 has-aria-invalid:ring-0">
+              {Array.from({ length: emailCodeLength }, (_, index) => (
+                <InputOTPSlot
+                  key={index}
+                  index={index}
+                  aria-invalid={error !== null}
+                  className="size-10 rounded-md border text-base tabular-nums first:rounded-md last:rounded-md"
+                />
+              ))}
+            </InputOTPGroup>
+          </InputOTP>
           <FieldDescription>We sent a code to {sent.email}.</FieldDescription>
           <FieldError>{error}</FieldError>
         </Field>

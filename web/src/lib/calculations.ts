@@ -50,12 +50,6 @@ function getBounds(view: ViewPeriod, anchor: Date): { start: Date; end: Date } {
   return { start: startOfMonth(anchor), end: endOfMonth(anchor) };
 }
 
-/** The period holding anchorDate, from its first moment up to the first moment of the next one. */
-export function getPeriodRange(view: ViewPeriod, anchorDate: Date): { from: Date; to: Date } {
-  const { start, end } = getBounds(view, anchorDate);
-  return { from: start, to: new Date(end.getTime() + 1) };
-}
-
 export function isInView(isoDate: string, view: ViewPeriod, anchorDate: Date): boolean {
   const date = new Date(isoDate);
   const bounds = getBounds(view, anchorDate);

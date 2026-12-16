@@ -28,13 +28,13 @@ export interface HomeContextValue {
   savingsRate: number | null;
   savingsTargetLabel: string | null;
   showOnboarding: boolean;
-  editingRow: GoalProgressRow | null;
-  isEditing: boolean;
-  editingSession: number;
+  addingRow: GoalProgressRow | null;
+  isAdding: boolean;
+  addingSession: number;
   selectView: (view: GoalDisplayFilter) => void;
   movePeriod: (direction: -1 | 1) => void;
-  startEditing: (goalId: string) => void;
-  stopEditing: () => void;
+  startAdding: (goalId: string) => void;
+  stopAdding: () => void;
 }
 
 const HomeContext = createContext<HomeContextValue | null>(null);
@@ -43,9 +43,9 @@ export function HomeProvider({ children }: PropsWithChildren) {
   const { data } = useSuspenseQuery(appDataQuery);
   const [selectedView, setSelectedView] = useState<GoalDisplayFilter>('month');
   const [anchorDate, setAnchorDate] = useState(() => new Date());
-  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingSession, setEditingSession] = useState(0);
+  const [addingGoalId, setAddingGoalId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [addingSession, setAddingSession] = useState(0);
 
   const goalRows = getGoalsForView(data.goals, selectedView).map((goal) => ({
     goal,
@@ -85,17 +85,17 @@ export function HomeProvider({ children }: PropsWithChildren) {
     ),
     savingsTargetLabel: getSavingsTargetLabel(data.settings),
     showOnboarding: shouldShowOnboarding(data),
-    editingRow: goalRows.find((row) => row.goal.id === editingGoalId) ?? null,
+    addingRow: goalRows.find((row) => row.goal.id === addingGoalId) ?? null,
     selectView,
     movePeriod,
-    isEditing,
-    editingSession,
-    startEditing: (goalId) => {
-      setEditingGoalId(goalId);
-      setEditingSession((session) => session + 1);
-      setIsEditing(true);
+    isAdding,
+    addingSession,
+    startAdding: (goalId) => {
+      setAddingGoalId(goalId);
+      setAddingSession((session) => session + 1);
+      setIsAdding(true);
     },
-    stopEditing: () => setIsEditing(false),
+    stopAdding: () => setIsAdding(false),
   };
 
   return <HomeContext value={value}>{children}</HomeContext>;

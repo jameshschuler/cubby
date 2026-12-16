@@ -15,13 +15,20 @@ export function ResponsiveDialog({
   onOpenChange,
   title,
   description,
+  fullHeight,
   children,
 }: ComponentProps<typeof BottomDrawer>) {
   const isMobile = useIsMobile();
 
   if (isMobile) {
     return (
-      <BottomDrawer open={open} onOpenChange={onOpenChange} title={title} description={description}>
+      <BottomDrawer
+        open={open}
+        onOpenChange={onOpenChange}
+        title={title}
+        description={description}
+        fullHeight={fullHeight}
+      >
         {children}
       </BottomDrawer>
     );

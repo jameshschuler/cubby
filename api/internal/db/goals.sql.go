@@ -25,7 +25,7 @@ values (
   $1, $2, $3, $4, $5, $6, $7,
   $8, $9
 )
-returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at
+returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at
 `
 
 type CreateGoalParams struct {
@@ -67,6 +67,7 @@ func (q *Queries) CreateGoal(ctx context.Context, arg CreateGoalParams) (Goal, e
 		&i.AutoContributionStartAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EndedAt,
 	)
 	return i, err
 }
@@ -90,7 +91,7 @@ func (q *Queries) DeleteGoal(ctx context.Context, arg DeleteGoalParams) (uuid.UU
 }
 
 const listGoals = `-- name: ListGoals :many
-select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at from cubby.goals
+select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at from cubby.goals
 where user_id = $1
 order by created_at desc, id desc
 `
@@ -118,6 +119,7 @@ func (q *Queries) ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, erro
 			&i.AutoContributionStartAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.EndedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -130,7 +132,7 @@ func (q *Queries) ListGoals(ctx context.Context, userID uuid.UUID) ([]Goal, erro
 }
 
 const lockGoal = `-- name: LockGoal :one
-select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at from cubby.goals
+select id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at from cubby.goals
 where id = $1 and user_id = $2
 for update
 `
@@ -157,6 +159,76 @@ func (q *Queries) LockGoal(ctx context.Context, arg LockGoalParams) (Goal, error
 		&i.AutoContributionStartAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
+const markGoalEnded = `-- name: MarkGoalEnded :one
+update cubby.goals set ended_at = coalesce(ended_at, now())
+where id = $1 and user_id = $2
+returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at
+`
+
+type MarkGoalEndedParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) MarkGoalEnded(ctx context.Context, arg MarkGoalEndedParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, markGoalEnded, arg.ID, arg.UserID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Institution,
+		&i.AccountType,
+		&i.TargetCents,
+		&i.IsRecurring,
+		&i.Period,
+		&i.AutoContributionCents,
+		&i.AutoContributionDay,
+		&i.AutoContributionStartAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EndedAt,
+	)
+	return i, err
+}
+
+const resumeGoal = `-- name: ResumeGoal :one
+update cubby.goals set
+  ended_at = null,
+  auto_contribution_start_at = case when ended_at is null then auto_contribution_start_at else now() end
+where id = $1 and user_id = $2
+returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at
+`
+
+type ResumeGoalParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// A resumed schedule only applies from now on, so the months the goal was ended get no contributions.
+func (q *Queries) ResumeGoal(ctx context.Context, arg ResumeGoalParams) (Goal, error) {
+	row := q.db.QueryRow(ctx, resumeGoal, arg.ID, arg.UserID)
+	var i Goal
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.Institution,
+		&i.AccountType,
+		&i.TargetCents,
+		&i.IsRecurring,
+		&i.Period,
+		&i.AutoContributionCents,
+		&i.AutoContributionDay,
+		&i.AutoContributionStartAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EndedAt,
 	)
 	return i, err
 }
@@ -181,7 +253,7 @@ update cubby.goals set
     else auto_contribution_start_at
   end
 where id = $9 and user_id = $10
-returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at
+returning id, user_id, name, institution, account_type, target_cents, is_recurring, period, auto_contribution_cents, auto_contribution_day, auto_contribution_start_at, created_at, updated_at, ended_at
 `
 
 type UpdateGoalParams struct {
@@ -225,6 +297,7 @@ func (q *Queries) UpdateGoal(ctx context.Context, arg UpdateGoalParams) (Goal, e
 		&i.AutoContributionStartAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EndedAt,
 	)
 	return i, err
 }

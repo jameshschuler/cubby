@@ -148,6 +148,31 @@ describe('Goal', () => {
     expect(await screen.findByLabelText('Account name')).toHaveValue('Emergency fund');
   });
 
+  it('ends a goal and keeps its history', async () => {
+    const goal = await addGoal();
+    await logProgress(goal.id, 200, new Date(2025, 0, 15));
+    renderApp(`/goals/${goal.id}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'End' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'End goal' }));
+
+    expect(await screen.findByText(/^Ended on/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'End' })).not.toBeInTheDocument();
+    expect(screen.getByText('Total saved').nextSibling).toHaveTextContent('$200');
+    expect((await repository.load()).goals[0].endedAt).toEqual(expect.any(String));
+  });
+
+  it('resumes an ended goal', async () => {
+    const goal = await addGoal();
+    await repository.endGoal(goal.id);
+    renderApp(`/goals/${goal.id}`);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume' }));
+
+    expect(await screen.findByRole('button', { name: 'End' })).toBeInTheDocument();
+    expect((await repository.load()).goals[0].endedAt).toBeUndefined();
+  });
+
   it('explains when the goal no longer exists', async () => {
     renderApp('/goals/missing-goal');
 

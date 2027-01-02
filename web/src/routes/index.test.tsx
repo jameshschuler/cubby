@@ -89,6 +89,19 @@ describe('Home', () => {
     ).toBeInTheDocument();
   });
 
+  it('hides an ended goal from this month on but keeps it in earlier months', async () => {
+    await repository.addGoal(monthlyGoal);
+    const [goal] = (await repository.load()).goals;
+    await repository.endGoal(goal.id);
+    renderApp('/');
+
+    expect(await screen.findByText('No monthly goals yet')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+
+    expect(await screen.findByRole('heading', { name: 'Emergency fund' })).toBeInTheDocument();
+  });
+
   async function addMonthlyGoalWithProgress(amount: number) {
     await repository.addGoal(monthlyGoal);
     const [goal] = (await repository.load()).goals;

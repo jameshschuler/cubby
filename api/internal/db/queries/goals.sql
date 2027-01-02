@@ -50,3 +50,16 @@ returning *;
 delete from cubby.goals
 where id = @id and user_id = @user_id
 returning id;
+
+-- name: MarkGoalEnded :one
+update cubby.goals set ended_at = coalesce(ended_at, now())
+where id = @id and user_id = @user_id
+returning *;
+
+-- A resumed schedule only applies from now on, so the months the goal was ended get no contributions.
+-- name: ResumeGoal :one
+update cubby.goals set
+  ended_at = null,
+  auto_contribution_start_at = case when ended_at is null then auto_contribution_start_at else now() end
+where id = @id and user_id = @user_id
+returning *;

@@ -18,6 +18,7 @@ type goalResponse struct {
 	AutoContributionCents   *int64          `json:"autoContributionCents"`
 	AutoContributionDay     *string         `json:"autoContributionDay"`
 	AutoContributionStartAt time.Time       `json:"autoContributionStartAt"`
+	EndedAt                 *time.Time      `json:"endedAt"`
 	CreatedAt               time.Time       `json:"createdAt"`
 	UpdatedAt               time.Time       `json:"updatedAt"`
 }
@@ -33,6 +34,7 @@ func newGoalResponse(goal db.Goal) goalResponse {
 		AutoContributionCents:   goal.AutoContributionCents,
 		AutoContributionDay:     goal.AutoContributionDay,
 		AutoContributionStartAt: goal.AutoContributionStartAt,
+		EndedAt:                 goal.EndedAt,
 		CreatedAt:               goal.CreatedAt,
 		UpdatedAt:               goal.UpdatedAt,
 	}

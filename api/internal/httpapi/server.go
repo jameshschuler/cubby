@@ -24,6 +24,8 @@ type Store interface {
 	CreateGoal(ctx context.Context, arg db.CreateGoalParams) (db.Goal, error)
 	SaveGoal(ctx context.Context, arg db.UpdateGoalParams, due db.DueFunc) (db.Goal, error)
 	RemoveGoal(ctx context.Context, arg db.DeleteGoalParams, keepHistory bool, due db.DueFunc) error
+	EndGoal(ctx context.Context, arg db.MarkGoalEndedParams, due db.DueFunc) (db.Goal, error)
+	ResumeGoal(ctx context.Context, arg db.ResumeGoalParams) (db.Goal, error)
 	ListProgressEvents(ctx context.Context, userID uuid.UUID) ([]db.ProgressEvent, error)
 	CreateProgressEvent(ctx context.Context, arg db.CreateProgressEventParams) (db.ProgressEvent, error)
 	RecordAutomaticContributions(ctx context.Context, arg db.RecordAutomaticContributionsParams) error
@@ -62,6 +64,8 @@ func NewHandler(store Store, authenticator Authenticator, allowedOrigins []strin
 		r.Post("/goals", handle(s.createGoal))
 		r.Put("/goals/{goalID}", handle(s.updateGoal))
 		r.Delete("/goals/{goalID}", handle(s.deleteGoal))
+		r.Put("/goals/{goalID}/end", handle(s.endGoal))
+		r.Delete("/goals/{goalID}/end", handle(s.resumeGoal))
 		r.Post("/goals/{goalID}/progress", handle(s.addProgress))
 		r.Patch("/progress/{eventID}", handle(s.updateProgress))
 		r.Delete("/progress/{eventID}", handle(s.deleteProgress))

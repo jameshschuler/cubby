@@ -56,6 +56,8 @@ type fakeStore struct {
 	created       *db.CreateGoalParams
 	updated       *db.UpdateGoalParams
 	removed       *db.DeleteGoalParams
+	ended         *db.MarkGoalEndedParams
+	resumed       *db.ResumeGoalParams
 	keepHistory   bool
 	due           db.DueFunc
 	newEvent      *db.CreateProgressEventParams
@@ -89,6 +91,18 @@ func (f *fakeStore) RemoveGoal(_ context.Context, arg db.DeleteGoalParams, keepH
 	f.removed = &arg
 	f.keepHistory = keepHistory
 	return f.err
+}
+
+func (f *fakeStore) EndGoal(_ context.Context, arg db.MarkGoalEndedParams, due db.DueFunc) (db.Goal, error) {
+	f.due = due
+	f.ended = &arg
+	endedAt := testNow
+	return db.Goal{ID: arg.ID, UserID: arg.UserID, Period: db.PeriodMonth, EndedAt: &endedAt}, f.err
+}
+
+func (f *fakeStore) ResumeGoal(_ context.Context, arg db.ResumeGoalParams) (db.Goal, error) {
+	f.resumed = &arg
+	return db.Goal{ID: arg.ID, UserID: arg.UserID, Period: db.PeriodMonth}, f.err
 }
 
 func (f *fakeStore) ListProgressEvents(context.Context, uuid.UUID) ([]db.ProgressEvent, error) {

@@ -90,11 +90,11 @@ func timeZone(name string) (*time.Location, error) {
 }
 
 // dueContributions lists every scheduled contribution up to now. Ones already recorded are
-// skipped when they're saved.
+// skipped when they're saved, and ended goals have none.
 func dueContributions(userID uuid.UUID, goals []db.Goal, now time.Time, loc *time.Location) (db.RecordAutomaticContributionsParams, error) {
 	due := db.RecordAutomaticContributionsParams{UserID: userID}
 	for _, goal := range goals {
-		if goal.AutoContributionCents == nil || goal.AutoContributionDay == nil {
+		if goal.EndedAt != nil || goal.AutoContributionCents == nil || goal.AutoContributionDay == nil {
 			continue
 		}
 		day, err := schedule.ParseDay(goal.Period, *goal.AutoContributionDay)

@@ -305,6 +305,7 @@ type Goal struct {
 	AutoContributionStartAt time.Time
 	CreatedAt               time.Time
 	UpdatedAt               time.Time
+	EndedAt                 *time.Time
 }
 
 type ProgressEvent struct {

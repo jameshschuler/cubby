@@ -77,6 +77,21 @@ describe('repository', () => {
     expect(request(1).url.searchParams.get('timeZone')).toBe(timeZone);
   });
 
+  it('ends a goal and resumes it', async () => {
+    await repository.addGoal(goalInput);
+    const { goals } = await repository.load();
+    const request = spyOnRequests();
+
+    await repository.endGoal(goals[0].id);
+    expect((await repository.load()).goals[0].endedAt).toEqual(expect.any(String));
+    await repository.resumeGoal(goals[0].id);
+
+    expect(request(0).url.searchParams.get('timeZone')).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone
+    );
+    expect((await repository.load()).goals[0].endedAt).toBeUndefined();
+  });
+
   it("loads in the user's time zone", async () => {
     const request = spyOnRequests();
 

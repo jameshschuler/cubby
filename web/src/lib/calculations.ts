@@ -50,6 +50,10 @@ function getBounds(view: ViewPeriod, anchor: Date): { start: Date; end: Date } {
   return { start: startOfMonth(anchor), end: endOfMonth(anchor) };
 }
 
+export function getPeriodStart(view: ViewPeriod, date: Date): Date {
+  return getBounds(view, date).start;
+}
+
 export function isInView(isoDate: string, view: ViewPeriod, anchorDate: Date): boolean {
   const date = new Date(isoDate);
   const bounds = getBounds(view, anchorDate);

@@ -47,7 +47,7 @@ export function HomeProvider({ children }: PropsWithChildren) {
   const [isAdding, setIsAdding] = useState(false);
   const [addingSession, setAddingSession] = useState(0);
 
-  const goalRows = getGoalsForView(data.goals, selectedView).map((goal) => ({
+  const goalRows = getGoalsForView(data.goals, selectedView, anchorDate).map((goal) => ({
     goal,
     progress: getDisplayedGoalProgress(goal, data.progressEvents, selectedView, anchorDate),
   }));

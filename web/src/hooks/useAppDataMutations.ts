@@ -32,6 +32,14 @@ export function useDeleteGoal() {
   return useAppDataMutation(repository.deleteGoal);
 }
 
+export function useEndGoal() {
+  return useAppDataMutation(repository.endGoal);
+}
+
+export function useResumeGoal() {
+  return useAppDataMutation(repository.resumeGoal);
+}
+
 export function useAddProgress() {
   return useAppDataMutation(repository.addProgress);
 }

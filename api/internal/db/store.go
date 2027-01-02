@@ -60,6 +60,21 @@ func (s *Store) SaveGoal(ctx context.Context, arg UpdateGoalParams, due DueFunc)
 	return goal, err
 }
 
+// EndGoal records what the goal's schedule made due, then ends it. It keeps the goal and its
+// history, but records no more scheduled contributions.
+func (s *Store) EndGoal(ctx context.Context, arg MarkGoalEndedParams, due DueFunc) (Goal, error) {
+	var goal Goal
+	err := s.inTx(ctx, func(q *Queries) error {
+		if err := lockAndRecordDue(ctx, q, arg.ID, arg.UserID, due); err != nil {
+			return err
+		}
+		var err error
+		goal, err = q.MarkGoalEnded(ctx, arg)
+		return err
+	})
+	return goal, err
+}
+
 // RemoveGoal deletes a goal, and its progress unless keepHistory is set.
 func (s *Store) RemoveGoal(ctx context.Context, arg DeleteGoalParams, keepHistory bool, due DueFunc) error {
 	return s.inTx(ctx, func(q *Queries) error {

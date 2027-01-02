@@ -68,6 +68,20 @@ func TestGetDataSkipsSavingWhenNothingIsDue(t *testing.T) {
 	}
 }
 
+func TestGetDataRecordsNothingForAnEndedGoal(t *testing.T) {
+	goal := scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))
+	endedAt := time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC)
+	goal.EndedAt = &endedAt
+	store := &fakeStore{goals: []db.Goal{goal}}
+	srv := newTestServer(t, store)
+
+	send(t, srv, http.MethodGet, "/api/v1/data?timeZone=UTC", "").want(t, http.StatusOK)
+
+	if store.recorded != nil {
+		t.Fatalf("recorded %+v, want nothing after the goal ended", store.recorded)
+	}
+}
+
 func TestGetDataReturnsEverythingTheAppShows(t *testing.T) {
 	store := &fakeStore{
 		goals: []db.Goal{{

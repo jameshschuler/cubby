@@ -19,7 +19,12 @@ export function GoalCard({ goal }: { goal: Goal }) {
           <h3 className="truncate font-medium">
             <GoalLink goal={goal} />
           </h3>
-          {accountTypeTag && <Badge variant="secondary">{accountTypeTag}</Badge>}
+          {(accountTypeTag || goal.endedAt) && (
+            <div className="flex flex-wrap gap-1">
+              {accountTypeTag && <Badge variant="secondary">{accountTypeTag}</Badge>}
+              {goal.endedAt && <Badge variant="outline">Ended</Badge>}
+            </div>
+          )}
         </div>
         <div className="relative flex shrink-0 gap-1">
           <Link

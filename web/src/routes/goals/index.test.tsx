@@ -61,6 +61,15 @@ describe('Goals', () => {
     );
   });
 
+  it('keeps an ended goal in the list and marks it', async () => {
+    const goal = await addGoalWithProgress();
+    await repository.endGoal(goal.id);
+    renderApp('/goals');
+
+    const badge = await screen.findByText('Ended');
+    expect(badge.closest('li')).toHaveTextContent('Vacation');
+  });
+
   it.each([
     ['Keep history', 1],
     ['Delete history too', 0],

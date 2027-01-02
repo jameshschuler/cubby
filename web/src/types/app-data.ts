@@ -31,6 +31,7 @@ export interface Goal {
   targetAmount: number;
   autoContributionAmount?: number;
   autoContributionDay?: string;
+  endedAt?: string;
   createdAt: string;
   updatedAt: string;
 }

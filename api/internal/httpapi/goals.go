@@ -110,6 +110,43 @@ func (s *Server) deleteGoal(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) endGoal(w http.ResponseWriter, r *http.Request) error {
+	goalID, err := goalIDParam(r)
+	if err != nil {
+		return err
+	}
+	due, err := s.dueFunc(r)
+	if err != nil {
+		return err
+	}
+	params := db.MarkGoalEndedParams{ID: goalID, UserID: auth.FromContext(r.Context()).ID}
+	goal, err := s.store.EndGoal(r.Context(), params, due)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errGoalNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("end goal: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newGoalResponse(goal))
+	return nil
+}
+
+func (s *Server) resumeGoal(w http.ResponseWriter, r *http.Request) error {
+	goalID, err := goalIDParam(r)
+	if err != nil {
+		return err
+	}
+	goal, err := s.store.ResumeGoal(r.Context(), db.ResumeGoalParams{ID: goalID, UserID: auth.FromContext(r.Context()).ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errGoalNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("resume goal: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newGoalResponse(goal))
+	return nil
+}
+
 func goalIDParam(r *http.Request) (uuid.UUID, error) {
 	goalID, err := uuid.Parse(chi.URLParam(r, "goalID"))
 	if err != nil {

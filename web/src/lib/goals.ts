@@ -1,5 +1,5 @@
-import { getGoalProgress } from '@/lib/calculations';
-import { formatCurrency } from '@/lib/formatters';
+import { getGoalProgress, getPeriodStart } from '@/lib/calculations';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import type {
   AccountType,
   Goal,
@@ -51,12 +51,24 @@ export const goalFilterLabels: Record<GoalDisplayFilter, string> = {
   'one-time': 'One-time',
 };
 
-export function getGoalsForView(goals: Goal[], view: GoalDisplayFilter): Goal[] {
-  if (view === 'one-time') {
-    return goals.filter((goal) => !goal.isRecurring);
+function isShownInPeriod(goal: Goal, view: GoalDisplayFilter, anchorDate: Date): boolean {
+  if (!goal.endedAt) {
+    return true;
   }
 
-  return goals.filter((goal) => goal.isRecurring && goal.period === view);
+  if (view === 'one-time') {
+    return false;
+  }
+
+  return getPeriodStart(view, anchorDate) < getPeriodStart(view, new Date(goal.endedAt));
+}
+
+export function getGoalsForView(goals: Goal[], view: GoalDisplayFilter, anchorDate: Date): Goal[] {
+  return goals.filter(
+    (goal) =>
+      (view === 'one-time' ? !goal.isRecurring : goal.isRecurring && goal.period === view) &&
+      isShownInPeriod(goal, view, anchorDate)
+  );
 }
 
 export function getDisplayedGoalProgress(
@@ -126,11 +138,22 @@ export function getGoalScheduleLabel(goal: Goal): string {
   }
 
   const period = periodNames[goal.period];
-  if (goal.autoContributionAmount) {
+  if (goal.autoContributionAmount && !goal.endedAt) {
     return `${formatCurrency(goal.autoContributionAmount)} / ${period} scheduled`;
   }
 
   return `Every ${period}`;
+}
+
+export function getGoalEndedLabel(goal: Goal): string | null {
+  if (!goal.endedAt) {
+    return null;
+  }
+
+  const hidden = goal.isRecurring
+    ? `Home shows it only before that ${periodNames[goal.period]}`
+    : 'Home no longer shows it';
+  return `Ended on ${formatDate(goal.endedAt)}. ${hidden}.`;
 }
 
 export function getGoalDetails(goal: Goal): [label: string, value: string][] {

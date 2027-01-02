@@ -28,7 +28,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 const noContent = () => new Response(null, { status: 204 });
 const notFound = () => json({ error: 'goal not found' }, 404);
 
-type GoalBody = Omit<ApiGoal, 'id' | 'createdAt' | 'updatedAt'>;
+type GoalBody = Omit<ApiGoal, 'id' | 'endedAt' | 'createdAt' | 'updatedAt'>;
 
 interface ProgressBody {
   amountCents: number;
@@ -111,6 +111,7 @@ function route(method: string, url: URL, body: unknown): Response {
     const created: ApiGoal = {
       ...(body as GoalBody),
       id: crypto.randomUUID(),
+      endedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -126,6 +127,11 @@ function route(method: string, url: URL, body: unknown): Response {
   if (child === 'progress') {
     const { amountCents, eventDate } = body as ProgressBody;
     return json(addEvent(goal.id, amountCents, eventDate), 201);
+  }
+
+  if (child === 'end') {
+    goal.endedAt = method === 'PUT' ? (goal.endedAt ?? new Date().toISOString()) : null;
+    return json(goal);
   }
 
   if (method === 'DELETE') {

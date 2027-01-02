@@ -3,6 +3,8 @@ import { Link } from '@tanstack/react-router';
 
 import { GoalHistoryCard } from '@/components/goals/GoalHistoryCard';
 import { GoalPageHeader } from '@/components/goals/GoalPageHeader';
+import { GoalEndedNotice } from '@/components/goals/GoalEndedNotice';
+import { EndGoalDialog } from '@/components/goals/EndGoalDialog';
 import { GoalDetailList } from '@/components/shared/GoalDetailList';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -26,7 +28,9 @@ export function GoalDetailScreen({ goal }: { goal: Goal }) {
         >
           Edit
         </Link>
+        {!goal.endedAt && <EndGoalDialog goal={goal} />}
       </GoalPageHeader>
+      <GoalEndedNotice goal={goal} />
       <Card size="sm">
         <CardContent>
           <GoalDetailList

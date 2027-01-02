@@ -1,6 +1,7 @@
 import {
   getDisplayedGoalProgress,
   getGoalDetails,
+  getGoalEndedLabel,
   getGoalScheduleLabel,
   getGoalsForView,
   getAccountTypeTag,
@@ -9,6 +10,7 @@ import {
   getRemainingAmount,
   groupByInstitution,
 } from '@/lib/goals';
+import { formatDate } from '@/lib/formatters';
 import { createGoal, createProgressEvent } from '@/test/factories';
 
 describe('getGoalsForView', () => {
@@ -23,7 +25,31 @@ describe('getGoalsForView', () => {
     ['year', []],
     ['one-time', ['one-time']],
   ] as const)('shows only %s goals', (view, expectedIds) => {
-    expect(getGoalsForView(goals, view).map((goal) => goal.id)).toEqual(expectedIds);
+    expect(getGoalsForView(goals, view, new Date()).map((goal) => goal.id)).toEqual(expectedIds);
+  });
+
+  describe('an ended goal', () => {
+    const endedAt = new Date(2027, 0, 15).toISOString();
+
+    it.each([
+      ['month', new Date(2026, 11, 20), true],
+      ['month', new Date(2027, 0, 1), false],
+      ['month', new Date(2027, 1, 1), false],
+      ['week', new Date(2027, 0, 9), true],
+      ['week', new Date(2027, 0, 12), false],
+      ['year', new Date(2026, 5, 1), true],
+      ['year', new Date(2027, 5, 1), false],
+    ] as const)('in the %s of %s shows: %s', (period, anchorDate, shown) => {
+      const goal = createGoal({ id: 'ended', isRecurring: true, period, endedAt });
+
+      expect(getGoalsForView([goal], period, anchorDate)).toHaveLength(shown ? 1 : 0);
+    });
+
+    it('never shows when it is one-time', () => {
+      const goal = createGoal({ isRecurring: false, endedAt });
+
+      expect(getGoalsForView([goal], 'one-time', new Date(2026, 0, 1))).toEqual([]);
+    });
   });
 });
 
@@ -129,6 +155,33 @@ describe('getGoalScheduleLabel', () => {
         createGoal({ isRecurring: true, period: 'month', autoContributionAmount: 150 })
       )
     ).toBe('$150 / month scheduled');
+  });
+
+  it('leaves out the scheduled amount once the goal has ended', () => {
+    const goal = createGoal({
+      isRecurring: true,
+      period: 'month',
+      autoContributionAmount: 150,
+      endedAt: new Date(2026, 10, 20).toISOString(),
+    });
+
+    expect(getGoalScheduleLabel(goal)).toBe('Every month');
+  });
+});
+
+describe('getGoalEndedLabel', () => {
+  const endedAt = new Date(2026, 10, 20, 12).toISOString();
+  const endedOn = `Ended on ${formatDate(endedAt)}.`;
+
+  it('is missing while the goal is active', () => {
+    expect(getGoalEndedLabel(createGoal())).toBeNull();
+  });
+
+  it.each([
+    [true, `${endedOn} Home shows it only before that week.`],
+    [false, `${endedOn} Home no longer shows it.`],
+  ])('explains where a goal that is recurring: %s still shows', (isRecurring, label) => {
+    expect(getGoalEndedLabel(createGoal({ isRecurring, period: 'week', endedAt }))).toBe(label);
   });
 });
 

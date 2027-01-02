@@ -45,6 +45,7 @@ export interface ApiGoal {
   period: ViewPeriod;
   autoContributionCents: number | null;
   autoContributionDay: string | null;
+  endedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -90,6 +91,7 @@ function fromApiGoal(goal: ApiGoal): Goal {
     autoContributionAmount:
       goal.autoContributionCents === null ? undefined : fromCents(goal.autoContributionCents),
     autoContributionDay: goal.autoContributionDay ?? undefined,
+    endedAt: goal.endedAt ?? undefined,
     createdAt: goal.createdAt,
     updatedAt: goal.updatedAt,
   };
@@ -203,6 +205,8 @@ export const repository = {
     change(`/goals/${goalId}?keepHistory=${!removeAssociatedData}&${timeZoneParam()}`, {
       method: 'DELETE',
     }),
+  endGoal: (goalId: string) => change(`/goals/${goalId}/end?${timeZoneParam()}`, { method: 'PUT' }),
+  resumeGoal: (goalId: string) => change(`/goals/${goalId}/end`, { method: 'DELETE' }),
   addProgress: ({ goalId, amount, view, anchorDate }: ProgressInput) =>
     change(
       `/goals/${goalId}/progress`,

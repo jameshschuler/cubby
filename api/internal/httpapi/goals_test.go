@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -185,4 +186,68 @@ func TestDeleteGoalThatIsntTheUsers(t *testing.T) {
 	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
 
 	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"?timeZone=UTC", "").want(t, http.StatusNotFound)
+}
+
+func TestEndGoal(t *testing.T) {
+	store := &fakeStore{}
+	srv := newTestServer(t, store)
+
+	res := send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/end?timeZone=UTC", "")
+
+	res.want(t, http.StatusOK)
+	if got := store.ended; got.ID != goalID || got.UserID != testUser.ID {
+		t.Fatalf("ended %+v", got)
+	}
+	var body struct {
+		EndedAt *time.Time `json:"endedAt"`
+	}
+	res.decode(t, &body)
+	if body.EndedAt == nil || !body.EndedAt.Equal(testNow) {
+		t.Fatalf("endedAt = %v, want %s", body.EndedAt, testNow)
+	}
+}
+
+func TestEndGoalRecordsWhatCameDue(t *testing.T) {
+	store := &fakeStore{}
+	srv := newTestServer(t, store)
+	goal := scheduledGoal(58300, "15", time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC))
+
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/end?timeZone=UTC", "").want(t, http.StatusOK)
+
+	if got := dueAmounts(t, store.due, goal); !slices.Equal(got, []int64{58300}) {
+		t.Fatalf("due = %v, want November's contribution before the goal ends", got)
+	}
+}
+
+func TestEndGoalNeedsATimeZone(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{})
+
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/end", "").want(t, http.StatusBadRequest)
+}
+
+func TestEndGoalThatIsntTheUsers(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
+
+	send(t, srv, http.MethodPut, "/api/v1/goals/"+goalID.String()+"/end?timeZone=UTC", "").want(t, http.StatusNotFound)
+}
+
+func TestResumeGoal(t *testing.T) {
+	store := &fakeStore{}
+	srv := newTestServer(t, store)
+
+	res := send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"/end", "")
+
+	res.want(t, http.StatusOK)
+	if got := store.resumed; got.ID != goalID || got.UserID != testUser.ID {
+		t.Fatalf("resumed %+v", got)
+	}
+	if !strings.Contains(res.body, `"endedAt":null`) {
+		t.Fatalf("body = %s, want endedAt null", res.body)
+	}
+}
+
+func TestResumeGoalThatIsntTheUsers(t *testing.T) {
+	srv := newTestServer(t, &fakeStore{err: pgx.ErrNoRows})
+
+	send(t, srv, http.MethodDelete, "/api/v1/goals/"+goalID.String()+"/end", "").want(t, http.StatusNotFound)
 }

@@ -450,6 +450,91 @@ func TestSaveGoalRecordsWhatTheOldScheduleMadeDue(t *testing.T) {
 	}
 }
 
+func TestEndGoalRecordsWhatCameDueAndKeepsHistory(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	addManual(t, store, userID, goal.ID, 5000, time.Now())
+	var seen Goal
+
+	ended, err := store.EndGoal(context.Background(), MarkGoalEndedParams{ID: goal.ID, UserID: userID}, dueNovember(&seen))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if ended.EndedAt == nil || time.Since(*ended.EndedAt) > time.Minute {
+		t.Fatalf("endedAt = %v, want now", ended.EndedAt)
+	}
+	if total, count := progressTotal(t, store, userID); total != 25000 || count != 2 {
+		t.Fatalf("total = %d over %d events, want the history plus November's 20000", total, count)
+	}
+}
+
+func TestEndGoalKeepsTheFirstEndDate(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	arg := MarkGoalEndedParams{ID: goal.ID, UserID: userID}
+	first, err := store.EndGoal(context.Background(), arg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again, err := store.EndGoal(context.Background(), arg, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !again.EndedAt.Equal(*first.EndedAt) {
+		t.Fatalf("endedAt = %s, want the first %s", again.EndedAt, first.EndedAt)
+	}
+}
+
+func TestEndGoalThatIsntTheUsers(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	_, otherUser := newTestStore(t)
+
+	_, err := store.EndGoal(context.Background(), MarkGoalEndedParams{ID: goal.ID, UserID: otherUser}, nil)
+
+	if !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("err = %v, want pgx.ErrNoRows", err)
+	}
+}
+
+func TestResumeGoalRestartsTheSchedule(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+	ctx := context.Background()
+	if _, err := store.pool.Exec(ctx, "update cubby.goals set ended_at = '2026-03-01', auto_contribution_start_at = '2026-01-01' where id = $1", goal.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	resumed, err := store.ResumeGoal(ctx, ResumeGoalParams{ID: goal.ID, UserID: userID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if resumed.EndedAt != nil {
+		t.Fatalf("endedAt = %s, want none", resumed.EndedAt)
+	}
+	if time.Since(resumed.AutoContributionStartAt) > time.Minute {
+		t.Fatalf("start = %s, want now so the ended months get nothing", resumed.AutoContributionStartAt)
+	}
+}
+
+func TestResumeGoalThatHasntEndedKeepsTheSchedule(t *testing.T) {
+	store, userID := newTestStore(t)
+	goal := createMonthlyGoal(t, store, userID)
+
+	resumed, err := store.ResumeGoal(context.Background(), ResumeGoalParams{ID: goal.ID, UserID: userID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !resumed.AutoContributionStartAt.Equal(goal.AutoContributionStartAt) {
+		t.Fatalf("start = %s, want unchanged %s", resumed.AutoContributionStartAt, goal.AutoContributionStartAt)
+	}
+}
+
 func TestRemoveGoalKeepingHistoryRecordsWhatCameDue(t *testing.T) {
 	store, userID := newTestStore(t)
 	goal := createMonthlyGoal(t, store, userID)
